@@ -1,0 +1,135 @@
+diff --git a/dist/es2015/SideEffect.js b/dist/es2015/SideEffect.js
+index 68552f3da275fc1d7c0c596ddaa37eec52cedc72..5944604aae4fa067ae05651b76e984882d7d0342 100644
+--- a/dist/es2015/SideEffect.js
++++ b/dist/es2015/SideEffect.js
+@@ -15,9 +15,13 @@ var deltaCompare = function (x, y) { return x[0] === y[0] && x[1] === y[1]; };
+ var generateStyle = function (id) { return "\n  .block-interactivity-".concat(id, " {pointer-events: none;}\n  .allow-interactivity-").concat(id, " {pointer-events: all;}\n"); };
+ var idCounter = 0;
+ var lockStack = [];
++// Folio patch (iPhone Duo): finger drift (px) that still counts as a tap.
++var TAP_SLOP_PX = 10;
+ export function RemoveScrollSideCar(props) {
+     var shouldPreventQueue = React.useRef([]);
+     var touchStartRef = React.useRef([0, 0]);
++    // Folio patch (iPhone Duo): moves within TAP_SLOP_PX of touchstart are a tap, not a drag.
++    var draggingRef = React.useRef(false);
+     var activeAxis = React.useRef();
+     var id = React.useState(idCounter++)[0];
+     var Style = React.useState(styleSingleton)[0];
+@@ -89,6 +93,18 @@ export function RemoveScrollSideCar(props) {
+             // not the last active
+             return;
+         }
++        // Folio patch (iPhone Duo): a still finger on the unfolded screen
++        // reports touchmoves a few px apart, and a cancelled touchmove makes
++        // WebKit drop the tap's click. Leave moves inside the slop alone;
++        // past it the gesture is a drag until the next touchstart.
++        if (event.type === 'touchmove' && event.touches && event.touches.length === 1 && !draggingRef.current) {
++            var tapPoint = getTouchXY(event);
++            var tapStart = touchStartRef.current;
++            if (Math.abs(tapPoint[0] - tapStart[0]) < TAP_SLOP_PX && Math.abs(tapPoint[1] - tapStart[1]) < TAP_SLOP_PX) {
++                return;
++            }
++            draggingRef.current = true;
++        }
+         var delta = 'deltaY' in event ? getDeltaXY(event) : getTouchXY(event);
+         var sourceEvent = shouldPreventQueue.current.filter(function (e) { return e.name === event.type && (e.target === event.target || event.target === e.shadowParent) && deltaCompare(e.delta, delta); })[0];
+         // self event, and should be canceled
+@@ -122,6 +138,7 @@ export function RemoveScrollSideCar(props) {
+     var scrollTouchStart = React.useCallback(function (event) {
+         touchStartRef.current = getTouchXY(event);
+         activeAxis.current = undefined;
++        draggingRef.current = false;
+     }, []);
+     var scrollWheel = React.useCallback(function (event) {
+         shouldCancel(event.type, getDeltaXY(event), event.target, shouldCancelEvent(event, props.lockRef.current));
+diff --git a/dist/es2019/SideEffect.js b/dist/es2019/SideEffect.js
+index c0a72030fac42b58916982460517f5e0f57a26c6..4d8e0ecc421e19e01f4891ade52493b6aa0410dd 100644
+--- a/dist/es2019/SideEffect.js
++++ b/dist/es2019/SideEffect.js
+@@ -13,9 +13,13 @@ const generateStyle = (id) => `
+ `;
+ let idCounter = 0;
+ let lockStack = [];
++// Folio patch (iPhone Duo): finger drift (px) that still counts as a tap.
++const TAP_SLOP_PX = 10;
+ export function RemoveScrollSideCar(props) {
+     const shouldPreventQueue = React.useRef([]);
+     const touchStartRef = React.useRef([0, 0]);
++    // Folio patch (iPhone Duo): moves within TAP_SLOP_PX of touchstart are a tap, not a drag.
++    const draggingRef = React.useRef(false);
+     const activeAxis = React.useRef();
+     const [id] = React.useState(idCounter++);
+     const [Style] = React.useState(styleSingleton);
+@@ -87,6 +91,18 @@ export function RemoveScrollSideCar(props) {
+             // not the last active
+             return;
+         }
++        // Folio patch (iPhone Duo): a still finger on the unfolded screen
++        // reports touchmoves a few px apart, and a cancelled touchmove makes
++        // WebKit drop the tap's click. Leave moves inside the slop alone;
++        // past it the gesture is a drag until the next touchstart.
++        if (event.type === 'touchmove' && event.touches && event.touches.length === 1 && !draggingRef.current) {
++            const tapPoint = getTouchXY(event);
++            const tapStart = touchStartRef.current;
++            if (Math.abs(tapPoint[0] - tapStart[0]) < TAP_SLOP_PX && Math.abs(tapPoint[1] - tapStart[1]) < TAP_SLOP_PX) {
++                return;
++            }
++            draggingRef.current = true;
++        }
+         const delta = 'deltaY' in event ? getDeltaXY(event) : getTouchXY(event);
+         const sourceEvent = shouldPreventQueue.current.filter((e) => e.name === event.type && (e.target === event.target || event.target === e.shadowParent) && deltaCompare(e.delta, delta))[0];
+         // self event, and should be canceled
+@@ -120,6 +136,7 @@ export function RemoveScrollSideCar(props) {
+     const scrollTouchStart = React.useCallback((event) => {
+         touchStartRef.current = getTouchXY(event);
+         activeAxis.current = undefined;
++        draggingRef.current = false;
+     }, []);
+     const scrollWheel = React.useCallback((event) => {
+         shouldCancel(event.type, getDeltaXY(event), event.target, shouldCancelEvent(event, props.lockRef.current));
+diff --git a/dist/es5/SideEffect.js b/dist/es5/SideEffect.js
+index a6d45ed0182b8507b75e18665ca4bf768cf40cd3..e588c00791d8f3af075820380b436a17d2aed47a 100644
+--- a/dist/es5/SideEffect.js
++++ b/dist/es5/SideEffect.js
+@@ -20,9 +20,13 @@ var deltaCompare = function (x, y) { return x[0] === y[0] && x[1] === y[1]; };
+ var generateStyle = function (id) { return "\n  .block-interactivity-".concat(id, " {pointer-events: none;}\n  .allow-interactivity-").concat(id, " {pointer-events: all;}\n"); };
+ var idCounter = 0;
+ var lockStack = [];
++// Folio patch (iPhone Duo): finger drift (px) that still counts as a tap.
++var TAP_SLOP_PX = 10;
+ function RemoveScrollSideCar(props) {
+     var shouldPreventQueue = React.useRef([]);
+     var touchStartRef = React.useRef([0, 0]);
++    // Folio patch (iPhone Duo): moves within TAP_SLOP_PX of touchstart are a tap, not a drag.
++    var draggingRef = React.useRef(false);
+     var activeAxis = React.useRef();
+     var id = React.useState(idCounter++)[0];
+     var Style = React.useState(react_style_singleton_1.styleSingleton)[0];
+@@ -94,6 +98,18 @@ function RemoveScrollSideCar(props) {
+             // not the last active
+             return;
+         }
++        // Folio patch (iPhone Duo): a still finger on the unfolded screen
++        // reports touchmoves a few px apart, and a cancelled touchmove makes
++        // WebKit drop the tap's click. Leave moves inside the slop alone;
++        // past it the gesture is a drag until the next touchstart.
++        if (event.type === 'touchmove' && event.touches && event.touches.length === 1 && !draggingRef.current) {
++            var tapPoint = (0, exports.getTouchXY)(event);
++            var tapStart = touchStartRef.current;
++            if (Math.abs(tapPoint[0] - tapStart[0]) < TAP_SLOP_PX && Math.abs(tapPoint[1] - tapStart[1]) < TAP_SLOP_PX) {
++                return;
++            }
++            draggingRef.current = true;
++        }
+         var delta = 'deltaY' in event ? (0, exports.getDeltaXY)(event) : (0, exports.getTouchXY)(event);
+         var sourceEvent = shouldPreventQueue.current.filter(function (e) { return e.name === event.type && (e.target === event.target || event.target === e.shadowParent) && deltaCompare(e.delta, delta); })[0];
+         // self event, and should be canceled
+@@ -127,6 +143,7 @@ function RemoveScrollSideCar(props) {
+     var scrollTouchStart = React.useCallback(function (event) {
+         touchStartRef.current = (0, exports.getTouchXY)(event);
+         activeAxis.current = undefined;
++        draggingRef.current = false;
+     }, []);
+     var scrollWheel = React.useCallback(function (event) {
+         shouldCancel(event.type, (0, exports.getDeltaXY)(event), event.target, shouldCancelEvent(event, props.lockRef.current));

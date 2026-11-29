@@ -334,6 +334,33 @@ independent).
   its own search box, so its only phone control is the four-squares
   View options sheet, inline in the title row like the saved views.
 
+## iPhone Duo (foldable)
+
+Apple's foldable reports from about 382 to 951 CSS px wide depending on
+pose (cover portrait 382–466, inner portrait ~669, inner landscape ~951,
+two-app split ~385), so one device crosses the `md` (48rem) line: folded
+or upright it gets this phone layout, unfolded on its side it gets the
+desktop sidebar. Treat a fold as a plain resize; there is no fold API to
+lean on (Safari's Device Posture / Viewport Segments are flagged previews).
+Two of its WebKit quirks are handled in shared code, so pages need nothing:
+
+- **`visualViewport.height` = -33554432** after an unfold and fold, until
+  the app restarts. `VisualViewportSync` shadows the getter with a sane
+  fallback (`guardVisualViewportHeight`); without it `--visual-height` went
+  negative, the desktop rail collapsed, the account footer jumped to the top
+  and its menu opened off screen (measured in WebKit, 951×585).
+- **A still finger sends touchmoves a few px apart** on the inner screen,
+  and WebKit drops the click of a touch whose touchmove was cancelled. The
+  Radix scroll lock (react-remove-scroll) cancelled every move on content
+  that cannot scroll, so menu items ignored taps. A pnpm patch
+  (`patches/`, explained in `pnpm-workspace.yaml`) leaves moves within
+  10px alone; `tests/dom/scroll-lock-tap-slop.test.tsx` pins it.
+
+The cover screen keeps an 84px status column on the right
+(`env(safe-area-inset-right)`): fixed bars use `--safe-left` /
+`--safe-right` and popper menus take both through
+`safeAreaCollisionPadding`, so keep new fixed surfaces on those.
+
 ## Testing
 
 `tests/dom/phone-controls-bar.test.tsx` and `tests/dom/az-scrubber.test.tsx`

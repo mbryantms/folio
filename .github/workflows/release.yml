@@ -68,6 +68,7 @@ jobs:
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
+              - 'patches/**'
               - '.github/workflows/release.yml'
 
   publish:

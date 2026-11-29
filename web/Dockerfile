@@ -26,6 +26,8 @@ RUN npm install -g pnpm@12.23.0
 # lockfile, and the web package contents. The root `Cargo.toml` etc. live
 # outside the build context per `web/.dockerignore`.
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
+# pnpm applies `patchedDependencies` (pnpm-workspace.yaml) during install.
+COPY patches ./patches
 COPY web ./web
 
 RUN cd web && pnpm install --frozen-lockfile

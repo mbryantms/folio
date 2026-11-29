@@ -167,3 +167,17 @@ overrides:
   # entries move together.
   # Delete when `pnpm why glob` shows no in-range (<14.0.2) consumers.
   "glob@>=9.0.0 <14.0.2": "14.0.6"
+
+# Local fixes to published packages; each file under patches/ says why.
+# A key names one exact version: when Renovate bumps the package the patch
+# no longer applies and the install fails, so re-check the upstream code and
+# re-create or drop the patch in that PR (`pnpm patch <pkg>@<new version>`).
+#
+# react-remove-scroll (the scroll lock under every Radix dialog, sheet,
+# menu and select): a touchmove within 10px of touchstart is left alone
+# instead of cancelled. On the iPhone Duo's unfolded screen a still finger
+# reports touchmoves a few px apart, and WebKit drops the click of a touch
+# whose touchmove was cancelled, so menu items and sheet buttons ignored
+# taps. Past the slop the gesture is a drag and the lock works as before.
+patchedDependencies:
+  react-remove-scroll@2.7.2: patches/react-remove-scroll@2.7.2.patch
