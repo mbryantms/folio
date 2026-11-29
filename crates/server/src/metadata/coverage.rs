@@ -2463,6 +2463,28 @@ pub struct ProposedRange {
     pub issue_count: u32,
     pub status: ProposedRangeStatus,
     pub note: Option<String>,
+    /// Every issue in the range matched by number only (no cover date on
+    /// one side): nothing but the number says these are that series'
+    /// issues. Such a proposal is never auto-accepted; the UI warns before
+    /// Accept.
+    #[serde(default)]
+    pub number_only: bool,
+}
+
+/// A local issue that looks misfiled rather than part of another series:
+/// a lone number far outside the folder's run (a `Giant-Size Hulk 01`
+/// in an Incredible Hulk #102–474 folder) that only a non-main series
+/// lists, matched by number alone. It is shown instead of proposed as a
+/// range, and Accept writes neither a range nor an issue id for it.
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct SuspectedMisfiled {
+    /// Canonical local number.
+    pub number: String,
+    /// The non-main series that lists the number.
+    pub provider_series_id: String,
+    pub provider_series_name: Option<String>,
+    pub declared_year: Option<i32>,
+    pub reason: String,
 }
 
 /// An existing range row the proposal disagrees with.
@@ -2509,6 +2531,11 @@ pub struct ProviderCoverageView {
     pub uncovered: Vec<String>,
     /// Specials assigned to a non-main series (can't be ranged).
     pub unranged_specials: Vec<String>,
+    /// Isolated issues far outside the run, matched to a non-main series
+    /// by number only: likely misfiled files, not a range. Blocks
+    /// auto-accept.
+    #[serde(default)]
+    pub suspected_misfiled: Vec<SuspectedMisfiled>,
     /// Existing automated ranges the proposal no longer supports.
     pub stale_ranges: Vec<CoverageRangeRef>,
     /// Existing user-set data that disagrees (blocks auto-accept).
@@ -2517,7 +2544,8 @@ pub struct ProviderCoverageView {
     /// automated ranges to remove).
     pub has_changes: bool,
     /// Eligible for automatic acceptance: high confidence, changes, no
-    /// conflicts.
+    /// conflicts, no number-only range to write, no suspected misfiled
+    /// issue.
     pub auto_acceptable: bool,
 }
 
@@ -2546,7 +2574,14 @@ pub fn build_view(
         .or(seed_main)
         .and_then(|id| cands.iter().position(|c| c.provider_series_id == id));
     let cover = compute_cover(local, cands, forced);
-    let (conf, reasons) = confidence(cands, &cover);
+    let (conf, mut reasons) = confidence(cands, &cover);
+    // Lone far-off issues a non-main series claims by number alone look
+    // misfiled: they are listed apart, never ranged, never id-linked.
+    let misfiled_ranges = suspected_misfiled_ranges(local, &cover);
+    let misfiled: HashSet<usize> = misfiled_ranges
+        .iter()
+        .flat_map(|ri| cover.ranges[*ri].issues.iter().copied())
+        .collect();
 
     let current = ext_ids
         .iter()
@@ -2561,7 +2596,7 @@ pub fn build_view(
         .iter()
         .enumerate()
         .map(|(i, li)| match cover.assignment[i] {
-            Some((ci, dm)) => {
+            Some((ci, dm)) if !misfiled.contains(&i) => {
                 let c = &cands[ci];
                 let pi = c
                     .listed
@@ -2575,7 +2610,7 @@ pub fn build_view(
                     date_match: Some(dm),
                 }
             }
-            None => CoverageCell {
+            _ => CoverageCell {
                 number: li.canonical.clone(),
                 provider_series_id: None,
                 provider_issue_id: None,
@@ -2597,10 +2632,42 @@ pub fn build_view(
         ));
     }
 
+    let suspected_misfiled: Vec<SuspectedMisfiled> = misfiled_ranges
+        .iter()
+        .flat_map(|ri| {
+            let r = &cover.ranges[*ri];
+            let c = &cands[r.candidate];
+            r.issues.iter().map(move |i| SuspectedMisfiled {
+                number: local[*i].canonical.clone(),
+                provider_series_id: c.provider_series_id.clone(),
+                provider_series_name: c.name.clone(),
+                declared_year: c.year,
+                reason: format!(
+                    "far outside this folder's run and matched to {} by number only — \
+                     check the file before mapping it",
+                    c.name.as_deref().map_or_else(
+                        || format!("series #{}", c.provider_series_id),
+                        str::to_owned
+                    )
+                ),
+            })
+        })
+        .collect();
+    if !suspected_misfiled.is_empty() {
+        let n = suspected_misfiled.len();
+        reasons.push(format!(
+            "{n} issue{} look{} misfiled (far outside the run, number-only match)",
+            if n == 1 { "" } else { "s" },
+            if n == 1 { "s" } else { "" }
+        ));
+    }
+
     let proposed_ranges: Vec<ProposedRange> = cover
         .ranges
         .iter()
-        .map(|r| {
+        .enumerate()
+        .filter(|(ri, _)| !misfiled_ranges.contains(ri))
+        .map(|(_, r)| {
             let c = &cands[r.candidate];
             let mut status = ProposedRangeStatus::New;
             let mut note = None;
@@ -2648,9 +2715,21 @@ pub fn build_view(
                 issue_count: r.issues.len() as u32,
                 status,
                 note,
+                number_only: range_is_number_only(&cover, r),
             }
         })
         .collect();
+    let number_only_new = proposed_ranges
+        .iter()
+        .filter(|r| r.number_only && r.status == ProposedRangeStatus::New)
+        .count();
+    if number_only_new > 0 {
+        reasons.push(format!(
+            "{number_only_new} proposed range{} rest{} on issue numbers alone — check before accepting",
+            if number_only_new == 1 { "" } else { "s" },
+            if number_only_new == 1 { "s" } else { "" }
+        ));
+    }
 
     // Existing rows the proposal doesn't support.
     let mut stale_ranges: Vec<CoverageRangeRef> = Vec::new();
@@ -2666,20 +2745,29 @@ pub fn build_view(
             .collect();
         let reason = if main_id.as_deref() == Some(e.provider_series_id.as_str()) {
             Some("points at the main series".to_owned())
-        } else if !inside.is_empty()
-            && inside.iter().all(|i| {
-                cells[*i]
-                    .provider_series_id
-                    .as_deref()
-                    .is_some_and(|sid| sid != e.provider_series_id)
-            })
-        {
+        } else if inside.is_empty() {
+            // Nothing in the folder falls inside it any more (the file
+            // moved, was renumbered or removed): the row routes nothing.
+            Some(EMPTY_RANGE_REASON.to_owned())
+        } else if inside.iter().all(|i| misfiled.contains(i)) {
+            Some(MISFILED_RANGE_REASON.to_owned())
+        } else if inside.iter().all(|i| {
+            cells[*i]
+                .provider_series_id
+                .as_deref()
+                .is_some_and(|sid| sid != e.provider_series_id)
+        }) {
             Some("the proposal puts these issues in another series".to_owned())
         } else {
             None
         };
         let Some(reason) = reason else { continue };
         if !auto_split::is_automatic_range(&e.set_by) {
+            // A user row may map issues the folder doesn't hold yet; an
+            // empty one disagrees with nothing.
+            if reason == EMPTY_RANGE_REASON {
+                continue;
+            }
             conflicts.push(format!(
                 "your mapping {} → #{} disagrees with the proposal ({reason})",
                 fmt_bounds(e.range_low.as_deref(), e.range_high.as_deref()),
@@ -2724,7 +2812,8 @@ pub fn build_view(
                 assigned: cover
                     .assignment
                     .iter()
-                    .filter(|a| matches!(a, Some((x, _)) if *x == ci))
+                    .enumerate()
+                    .filter(|(i, a)| !misfiled.contains(i) && matches!(a, Some((x, _)) if *x == ci))
                     .count() as u32,
                 partial: c.partial,
             }
@@ -2743,7 +2832,11 @@ pub fn build_view(
         || proposed_ranges
             .iter()
             .any(|r| r.status == ProposedRangeStatus::New);
-    let auto_acceptable = conf == CoverageConfidence::High && conflicts.is_empty() && has_changes;
+    let auto_acceptable = conf == CoverageConfidence::High
+        && conflicts.is_empty()
+        && has_changes
+        && number_only_new == 0
+        && suspected_misfiled.is_empty();
 
     ProviderCoverageView {
         source: source.as_str().to_owned(),
@@ -2771,11 +2864,66 @@ pub fn build_view(
             .iter()
             .map(|i| local[*i].canonical.clone())
             .collect(),
+        suspected_misfiled,
         stale_ranges,
         conflicts,
         has_changes,
         auto_acceptable,
     }
+}
+
+/// Stale reason for an automated range no local issue falls inside.
+pub const EMPTY_RANGE_REASON: &str = "no issue in this folder falls inside it";
+
+/// Stale reason for an automated range whose only issues look misfiled.
+pub const MISFILED_RANGE_REASON: &str = "its only issues look misfiled";
+
+/// A suspected misfiled range holds at most this many local issues.
+pub const MISFILED_MAX_ISSUES: usize = 2;
+
+/// …sits at least this far (in issue numbers) from every other numeric
+/// local issue…
+pub const MISFILED_MIN_GAP: f64 = 25.0;
+
+/// …and the rest of the folder holds at least this many numeric issues
+/// (a run to stand apart from).
+pub const MISFILED_MIN_RUN: usize = 5;
+
+/// Every issue of the range matched by number only.
+fn range_is_number_only(cover: &Cover, r: &CoverRange) -> bool {
+    !r.issues.is_empty()
+        && r.issues
+            .iter()
+            .all(|i| matches!(cover.assignment[*i], Some((_, DateMatch::Unknown))))
+}
+
+/// Indices into `cover.ranges` that look like misfiled files rather than
+/// a real range: number-only, at most [`MISFILED_MAX_ISSUES`] issues, at
+/// least [`MISFILED_MIN_GAP`] numbers from every other numeric local
+/// issue, with [`MISFILED_MIN_RUN`] of those to stand apart from. A date
+/// on either side (confirmed or year) is evidence, so a dated range is
+/// never suspected — that keeps a dated one-issue split part or an
+/// adjacent relaunch range (Fantastic Four #600–611) a range.
+pub fn suspected_misfiled_ranges(local: &[LocalCovIssue], cover: &Cover) -> Vec<usize> {
+    cover
+        .ranges
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.issues.len() <= MISFILED_MAX_ISSUES && range_is_number_only(cover, r))
+        .filter(|(_, r)| {
+            let mine: Vec<f64> = r.issues.iter().filter_map(|i| local[*i].value).collect();
+            let others: Vec<f64> = (0..local.len())
+                .filter(|i| !r.issues.contains(i))
+                .filter_map(|i| local[i].value)
+                .collect();
+            if mine.is_empty() || others.len() < MISFILED_MIN_RUN {
+                return false;
+            }
+            mine.iter()
+                .all(|m| others.iter().all(|o| (m - o).abs() >= MISFILED_MIN_GAP))
+        })
+        .map(|(ri, _)| ri)
+        .collect()
 }
 
 fn fmt_bounds(low: Option<&str>, high: Option<&str>) -> String {
@@ -3783,6 +3931,171 @@ mod tests {
             assert_eq!(r.issues.len(), 1);
         }
         assert!(cover.unranged.is_empty());
+    }
+
+    // ───────── number-only guards ─────────
+
+    fn undated(n: &str) -> LocalCovIssue {
+        LocalCovIssue::new(n, None, None)
+    }
+
+    fn analysis_of(candidates: Vec<Candidate>) -> ProviderAnalysis {
+        ProviderAnalysis {
+            source: Source::ComicVine,
+            status: CoverageStatus::Analyzed,
+            requests: 0,
+            budget: 0,
+            candidates,
+            error: None,
+        }
+    }
+
+    fn range_row(sid: &str, lo: &str, hi: &str, set_by: &str) -> series_provider_range::Model {
+        let now = chrono::Utc::now().fixed_offset();
+        series_provider_range::Model {
+            id: Uuid::new_v4(),
+            series_id: Uuid::nil(),
+            source: "comicvine".into(),
+            provider_series_id: sid.into(),
+            provider_series_url: None,
+            provider_series_name: None,
+            range_low: Some(lo.into()),
+            range_high: Some(hi.into()),
+            declared_year: None,
+            set_by: set_by.into(),
+            first_set_at: now,
+            last_synced_at: now,
+        }
+    }
+
+    /// The Incredible Hulk (1968) folder: #102–130 plus a misfiled
+    /// `Giant-Size Hulk 01`, every file undated.
+    fn hulk_local() -> Vec<LocalCovIssue> {
+        let mut v = vec![undated("1")];
+        v.extend((102..=130).map(|n| undated(&n.to_string())));
+        v
+    }
+
+    fn hulk_candidates() -> Vec<Candidate> {
+        let main: Vec<(String, Option<NaiveDate>)> =
+            (102..=130).map(|n| (n.to_string(), d(1968, 4))).collect();
+        let main: Vec<(&str, Option<NaiveDate>)> =
+            main.iter().map(|(n, dt)| (n.as_str(), *dt)).collect();
+        let mut hulks = cand("hulks", &[("1", d(2010, 1)), ("2", d(2010, 2))]);
+        hulks.name = Some("The Incredible Hulks".into());
+        vec![cand("hulk68", &main), hulks]
+    }
+
+    #[test]
+    fn number_only_range_is_flagged_and_never_auto_acceptable() {
+        // #1–10 in the main, #11–12 only in another series; no dates.
+        let local: Vec<LocalCovIssue> = (1..=12).map(|n| undated(&n.to_string())).collect();
+        let main_issues: Vec<String> = (1..=10).map(|n| n.to_string()).collect();
+        let main: Vec<(&str, Option<NaiveDate>)> = main_issues
+            .iter()
+            .map(|n| (n.as_str(), d(2001, 1)))
+            .collect();
+        let a = analysis_of(vec![
+            cand("main", &main),
+            cand("other", &[("11", d(2002, 1)), ("12", d(2002, 2))]),
+        ]);
+        let v = build_view(&a, &local, &[], &[], None, None);
+        assert_eq!(v.main_series_id.as_deref(), Some("main"));
+        assert_eq!(v.proposed_ranges.len(), 1);
+        assert!(v.proposed_ranges[0].number_only);
+        assert!(v.suspected_misfiled.is_empty(), "adjacent, not isolated");
+        assert!(!v.auto_acceptable);
+        assert!(
+            v.confidence_reasons
+                .iter()
+                .any(|r| r.contains("rests on issue numbers alone")),
+            "{:?}",
+            v.confidence_reasons
+        );
+
+        // Dated, the same range is evidence-backed.
+        let local: Vec<LocalCovIssue> = (1..=12)
+            .map(|n| {
+                if n <= 10 {
+                    li(&n.to_string(), 2001, 1)
+                } else {
+                    li(&n.to_string(), 2002, n - 10)
+                }
+            })
+            .collect();
+        let v = build_view(&a, &local, &[], &[], None, None);
+        assert!(!v.proposed_ranges[0].number_only);
+    }
+
+    #[test]
+    fn lone_far_off_number_only_issue_is_suspected_misfiled() {
+        let local = hulk_local();
+        let a = analysis_of(hulk_candidates());
+        let cover = compute_cover(&local, &a.candidates, None);
+        assert_eq!(cover.ranges.len(), 1, "the cover alone would range #1");
+        assert_eq!(suspected_misfiled_ranges(&local, &cover), vec![0]);
+
+        let v = build_view(&a, &local, &[], &[], None, None);
+        assert_eq!(v.main_series_id.as_deref(), Some("hulk68"));
+        assert!(v.proposed_ranges.is_empty(), "{:?}", v.proposed_ranges);
+        assert_eq!(v.suspected_misfiled.len(), 1);
+        assert_eq!(v.suspected_misfiled[0].number, "1");
+        assert_eq!(v.suspected_misfiled[0].provider_series_id, "hulks");
+        // No cell → no per-issue id written on Accept.
+        assert!(v.cells[0].provider_series_id.is_none());
+        assert!(v.cells[0].provider_issue_id.is_none());
+        let hulks = v
+            .candidates
+            .iter()
+            .find(|c| c.provider_series_id == "hulks")
+            .unwrap();
+        assert_eq!(hulks.assigned, 0);
+        assert!(!v.auto_acceptable);
+    }
+
+    #[test]
+    fn misfiled_needs_isolation_a_run_and_no_dates() {
+        // A dated stray is evidence, not a misfile.
+        let mut local = hulk_local();
+        local[0] = li("1", 2010, 1);
+        let a = analysis_of(hulk_candidates());
+        let cover = compute_cover(&local, &a.candidates, None);
+        assert!(suspected_misfiled_ranges(&local, &cover).is_empty());
+        // A folder too small to have a run to stand apart from.
+        let local = vec![undated("1"), undated("102"), undated("103")];
+        let cover = compute_cover(&local, &a.candidates, None);
+        assert!(suspected_misfiled_ranges(&local, &cover).is_empty());
+        // Within the gap of the run: a range, not a misfile.
+        let mut local = hulk_local();
+        local[0] = undated("90");
+        let mut c = hulk_candidates();
+        c[1].listed[0].number = "90".into();
+        let cover = compute_cover(&local, &c, None);
+        assert_eq!(cover.ranges.len(), 1);
+        assert!(suspected_misfiled_ranges(&local, &cover).is_empty());
+    }
+
+    #[test]
+    fn empty_and_misfiled_only_automatic_ranges_are_stale() {
+        let local = hulk_local();
+        let a = analysis_of(hulk_candidates());
+        let ranges = vec![
+            range_row("hulks", "1", "1", "cross_reference"),
+            range_row("gone", "600", "610", "cross_reference"),
+            range_row("future", "700", "710", "user"),
+        ];
+        let v = build_view(&a, &local, &[], &ranges, None, None);
+        let reason_of = |sid: &str| {
+            v.stale_ranges
+                .iter()
+                .find(|r| r.provider_series_id == sid)
+                .map(|r| r.reason.clone())
+        };
+        assert_eq!(reason_of("hulks").as_deref(), Some(MISFILED_RANGE_REASON));
+        assert_eq!(reason_of("gone").as_deref(), Some(EMPTY_RANGE_REASON));
+        assert_eq!(reason_of("future"), None, "a user row is never stale");
+        assert!(v.conflicts.is_empty(), "{:?}", v.conflicts);
+        assert!(v.has_changes);
     }
 }
 

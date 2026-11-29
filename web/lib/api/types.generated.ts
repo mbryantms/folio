@@ -14693,6 +14693,13 @@ export interface components {
             issue_count: number;
             low: string;
             note?: string | null;
+            /**
+             * @description Every issue in the range matched by number only (no cover date on
+             *     one side): nothing but the number says these are that series'
+             *     issues. Such a proposal is never auto-accepted; the UI warns before
+             *     Accept.
+             */
+            number_only?: boolean;
             provider_series_id: string;
             provider_series_name?: string | null;
             status: components["schemas"]["ProposedRangeStatus"];
@@ -14729,7 +14736,8 @@ export interface components {
         ProviderCoverageView: {
             /**
              * @description Eligible for automatic acceptance: high confidence, changes, no
-             *     conflicts.
+             *     conflicts, no number-only range to write, no suspected misfiled
+             *     issue.
              */
             auto_acceptable: boolean;
             candidates: components["schemas"]["CoverageCandidateView"][];
@@ -14771,6 +14779,12 @@ export interface components {
             /** @description Existing automated ranges the proposal no longer supports. */
             stale_ranges: components["schemas"]["CoverageRangeRef"][];
             status: components["schemas"]["CoverageStatus"];
+            /**
+             * @description Isolated issues far outside the run, matched to a non-main series
+             *     by number only: likely misfiled files, not a range. Blocks
+             *     auto-accept.
+             */
+            suspected_misfiled?: components["schemas"]["SuspectedMisfiled"][];
             /** @description Local numbers no candidate series has. */
             uncovered: string[];
             /** @description Specials assigned to a non-main series (can't be ranged). */
@@ -17633,6 +17647,23 @@ export interface components {
          * @enum {string}
          */
         SuggestionStatus: "pending" | "accepted" | "rejected" | "modified" | "stale";
+        /**
+         * @description A local issue that looks misfiled rather than part of another series:
+         *     a lone number far outside the folder's run (a `Giant-Size Hulk 01`
+         *     in an Incredible Hulk #102–474 folder) that only a non-main series
+         *     lists, matched by number alone. It is shown instead of proposed as a
+         *     range, and Accept writes neither a range nor an issue id for it.
+         */
+        SuspectedMisfiled: {
+            /** Format: int32 */
+            declared_year?: number | null;
+            /** @description Canonical local number. */
+            number: string;
+            /** @description The non-main series that lists the number. */
+            provider_series_id: string;
+            provider_series_name?: string | null;
+            reason: string;
+        };
         /** @description `POST /metadata/sync/selection` request. */
         SyncSelectionReq: {
             /** @description `true` pauses metadata sync, `false` resumes it. */

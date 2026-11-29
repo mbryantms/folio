@@ -1163,8 +1163,12 @@ proposed range or disagreeing with the proposal).
 - **Stale range cleanup (range hygiene).** Once the accepted proposal's
   main is the series' id for that provider (written now, already linked,
   or the user's own link), the accept **deletes** the provider's stale
-  ranges — rows that point at the main series, or whose issues the
-  proposal files in another series — but only rows whose `set_by` is an
+  ranges — rows that point at the main series, whose issues the
+  proposal files in another series, that no local issue falls inside
+  any more (`EMPTY_RANGE_REASON`; a file moved, renumbered or removed —
+  a `user` row with no issue inside is left alone, not even a conflict,
+  since it may map issues the folder doesn't hold yet), or whose only
+  issues look misfiled (`MISFILED_RANGE_REASON`, below) — but only rows whose `set_by` is an
   automatic source (`auto_split::is_automatic_range`: `cross_reference`,
   `auto`, `provider` or a provider name such as `metron` / `gcd`). A
   `user` row is never deleted (it shows as a conflict instead), and the
@@ -1747,6 +1751,32 @@ provider cover date more than `FALLBACK_YEAR_SLACK` (3) years before it
 as a conflict. The floor never confirms a match, so the proposal still
 reads "matched by number only". Regression:
 `provider_coverage::undated_folder_is_not_claimed_by_a_series_decades_earlier`.
+
+**Number-only guards (2026-11-29).** Two prod accepts rested on issue
+numbers alone (Daredevil (1964) #1–106 → the 1998 volume; a misfiled
+`Giant-Size Hulk 01` in the undated Incredible Hulk (1968) #102–474
+folder ranged onto three unrelated series). `build_view` now:
+
+- flags a proposed range whose every issue is `DateMatch::Unknown` as
+  `ProposedRange.number_only` and adds a confidence reason; a `new`
+  number-only range keeps `auto_acceptable` false (High confidence
+  already implies none, the guard is explicit), and the card warns
+  under the provider before Accept;
+- lists a lone far-off issue as `suspected_misfiled` instead of a range
+  (`suspected_misfiled_ranges`): a number-only range of at most
+  `MISFILED_MAX_ISSUES` (2) issues, at least `MISFILED_MIN_GAP` (25)
+  numbers from every other numeric local issue, with at least
+  `MISFILED_MIN_RUN` (5) of those. Its cell is blanked, so Accept writes
+  neither a range nor a per-issue id for it, and any suspect blocks
+  auto-accept. A date on either side is evidence, so dated split parts
+  and adjacent relaunch ranges (52 / WW III, Fantastic Four #600–611)
+  stay ranges;
+- reports an automatic range with no local issue inside, or holding only
+  suspected misfiled issues, as stale (see Stale range cleanup).
+
+Regressions: the `coverage::tests` number-only / misfiled / stale unit
+tests and
+`provider_coverage::misfiled_stray_and_empty_ranges_in_an_undated_folder`.
 
 **Bridging from the linked Metron rows (2026-10-14).** The Metron
 cross-reference lookup (`?cv_id=` / `?gcd_id=`) only runs while no

@@ -34125,6 +34125,10 @@
               "null"
             ]
           },
+          "number_only": {
+            "type": "boolean",
+            "description": "Every issue in the range matched by number only (no cover date on\none side): nothing but the number says these are that series'\nissues. Such a proposal is never auto-accepted; the UI warns before\nAccept."
+          },
           "provider_series_id": {
             "type": "string"
           },
@@ -34262,7 +34266,7 @@
         "properties": {
           "auto_acceptable": {
             "type": "boolean",
-            "description": "Eligible for automatic acceptance: high confidence, changes, no\nconflicts."
+            "description": "Eligible for automatic acceptance: high confidence, changes, no\nconflicts, no number-only range to write, no suspected misfiled\nissue."
           },
           "candidates": {
             "type": "array",
@@ -34362,6 +34366,13 @@
           },
           "status": {
             "$ref": "#/components/schemas/CoverageStatus"
+          },
+          "suspected_misfiled": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuspectedMisfiled"
+            },
+            "description": "Isolated issues far outside the run, matched to a non-main series\nby number only: likely misfiled files, not a range. Blocks\nauto-accept."
           },
           "uncovered": {
             "type": "array",
@@ -40942,6 +40953,41 @@
           "modified",
           "stale"
         ]
+      },
+      "SuspectedMisfiled": {
+        "type": "object",
+        "description": "A local issue that looks misfiled rather than part of another series:\na lone number far outside the folder's run (a `Giant-Size Hulk 01`\nin an Incredible Hulk #102–474 folder) that only a non-main series\nlists, matched by number alone. It is shown instead of proposed as a\nrange, and Accept writes neither a range nor an issue id for it.",
+        "required": [
+          "number",
+          "provider_series_id",
+          "reason"
+        ],
+        "properties": {
+          "declared_year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "number": {
+            "type": "string",
+            "description": "Canonical local number."
+          },
+          "provider_series_id": {
+            "type": "string",
+            "description": "The non-main series that lists the number."
+          },
+          "provider_series_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
       },
       "SyncSelectionReq": {
         "type": "object",
