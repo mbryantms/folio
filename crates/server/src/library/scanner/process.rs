@@ -3076,6 +3076,20 @@ fn merge_metron_into_comicinfo(
     won
 }
 
+/// The fields where filename / folder inference backstops the sidecar
+/// XML: whether each resolved to a value, and whether that value came
+/// from the XML (`comicinfo` / `metroninfo`) or from inference
+/// (`scanner_inference`).
+#[derive(Clone, Copy, Debug)]
+struct FileInferred {
+    volume_present: bool,
+    volume_from_file: bool,
+    publisher_present: bool,
+    publisher_from_file: bool,
+    cover_date_present: bool,
+    cover_date_from_file: bool,
+}
+
 /// The `field_provenance` consequences of one parsed archive: which
 /// `(field, set_by)` rows this ingest establishes, and which fields the
 /// sidecar XML no longer carries (candidates for the guarded prune).
@@ -3094,23 +3108,9 @@ fn merge_metron_into_comicinfo(
 /// - Issue summary is recorded under [`MetadataField::Description`],
 ///   matching the provider-apply vocabulary (`summary` is the PATCH
 ///   pin alias for the same column).
-/// - Volume + publisher may fall back to filename/folder inference;
-///   the caller passes which side won so those attribute as
+/// - Volume, publisher and cover date may fall back to filename/folder
+///   inference; the caller passes which side won so those attribute as
 ///   `scanner_inference` instead of a file code.
-/// The fields where filename / folder inference backstops the sidecar
-/// XML: whether each resolved to a value, and whether that value came
-/// from the XML (`comicinfo` / `metroninfo`) or from inference
-/// (`scanner_inference`).
-#[derive(Clone, Copy, Debug)]
-struct FileInferred {
-    volume_present: bool,
-    volume_from_file: bool,
-    publisher_present: bool,
-    publisher_from_file: bool,
-    cover_date_present: bool,
-    cover_date_from_file: bool,
-}
-
 fn file_provenance_plan(
     info: &ComicInfo,
     metron_fields: &std::collections::HashSet<String>,
