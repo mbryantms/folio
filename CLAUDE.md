@@ -652,8 +652,10 @@ Default admin (first registered user becomes admin):
     cells for every provider — a range's number is never a part's "#1",
     so the issue id is the only link an apply can use there.
     **Undated issues (2026-10-13):** a local issue with no cover date
-    takes the series' known start year (earliest dated sibling, else
-    the folder year) as a *floor* (`LocalCovIssue::fallback_year`,
+    takes the series' known start year (the earliest of the folder year
+    and the dated issues numbered *below* it — never a later-numbered
+    issue's year, which made Daredevil (1964)'s untagged #1–144 refuse
+    the real volume, 2026-11-29) as a *floor* (`LocalCovIssue::fallback_year`,
     `FALLBACK_YEAR_SLACK` = 3): a provider issue dated earlier than
     that is a conflict, never a confirmation. Without it the undated
     52/WW III folder let "World War III" (1952) #1–2 out-cover the

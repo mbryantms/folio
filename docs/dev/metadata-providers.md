@@ -1741,12 +1741,18 @@ Regression: `crates/server/tests/provider_coverage.rs::one_issue_parts_are_found
 
 **Undated local issues.** When a file carries no cover date, number-only
 matching would let any provider series that lists the number claim it.
-`load_local` gives such an issue a `fallback_year` (the earliest dated
-sibling, else the folder year) and `LocalCovIssue::date_match` treats a
-provider cover date more than `FALLBACK_YEAR_SLACK` (3) years before it
-as a conflict. The floor never confirms a match, so the proposal still
-reads "matched by number only". Regression:
-`provider_coverage::undated_folder_is_not_claimed_by_a_series_decades_earlier`.
+`load_local` gives such an issue a `fallback_year` (`set_fallback_years`:
+the earliest of the folder year and the cover years of the dated issues
+numbered *below* it) and `LocalCovIssue::date_match` treats a provider
+cover date more than `FALLBACK_YEAR_SLACK` (3) years before it as a
+conflict. The floor never confirms a match, so the proposal still reads
+"matched by number only". Only lower-numbered issues bound it: Daredevil
+(1964) is tagged from #145 (1977) only, and when the floor was the
+earliest dated issue of the whole folder, every undated #1–144 refused
+the real 1964–1976 dates and the 1998 volume claimed them by number
+(2026-11-29). Regressions:
+`provider_coverage::undated_folder_is_not_claimed_by_a_series_decades_earlier`,
+`provider_coverage::untagged_early_issues_keep_the_folders_own_volume`.
 
 **Bridging from the linked Metron rows (2026-10-14).** The Metron
 cross-reference lookup (`?cv_id=` / `?gcd_id=`) only runs while no
