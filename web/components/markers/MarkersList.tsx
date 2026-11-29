@@ -930,7 +930,7 @@ export function markerTileAspect(marker: MarkerView): number {
  *  scaling the row uniformly so the items fill the container width
  *  exactly. Last row keeps its natural target height (no stretching)
  *  so a short trailing row doesn't blow up into giant tiles. */
-function packIntoRows<T extends { id: string; aspect: number }>(
+export function packIntoRows<T extends { id: string; aspect: number }>(
   items: ReadonlyArray<T>,
   containerWidth: number,
   targetRowHeight: number,
@@ -959,7 +959,14 @@ function packIntoRows<T extends { id: string; aspect: number }>(
       targetRowHeight * 0.5,
       Math.min(targetRowHeight * 2, fittedHeight),
     );
-    const finalHeight = stretchToFill ? cappedHeight : targetRowHeight;
+    // Never wider than the container: the half-target floor (and a
+    // trailing row kept at target height) let one wide panel tile run
+    // past a narrow screen and scroll the whole page sideways (382px,
+    // the iPhone Duo's cover).
+    const finalHeight = Math.min(
+      stretchToFill ? cappedHeight : targetRowHeight,
+      fittedHeight,
+    );
     rows.push({
       rowHeight: finalHeight,
       items: row.map((it) => ({

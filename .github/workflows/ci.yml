@@ -83,6 +83,7 @@ jobs:
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
+              - 'patches/**'
               - '.github/workflows/ci.yml'
             docker:
               - 'Dockerfile'
@@ -106,6 +107,7 @@ jobs:
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
+              - 'patches/**'
               - '.github/workflows/ci.yml'
             renovate:
               - 'renovate.json'

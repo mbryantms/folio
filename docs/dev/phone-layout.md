@@ -334,6 +334,56 @@ independent).
   its own search box, so its only phone control is the four-squares
   View options sheet, inline in the title row like the saved views.
 
+## iPhone Duo (foldable)
+
+Apple's foldable reports from about 382 to 951 CSS px wide depending on
+pose (cover portrait 382–466, inner portrait ~669, inner landscape ~951,
+two-app split ~385), so one device crosses the `md` (48rem) line: folded
+or upright it gets this phone layout, unfolded on its side it gets the
+desktop sidebar. Treat a fold as a plain resize; there is no fold API to
+lean on (Safari's Device Posture / Viewport Segments are flagged previews).
+Two of its WebKit quirks are handled in shared code, so pages need nothing:
+
+- **`visualViewport.height` = -33554432** after an unfold and fold, until
+  the app restarts. `VisualViewportSync` shadows the getter with a sane
+  fallback (`guardVisualViewportHeight`); without it `--visual-height` went
+  negative, the desktop rail collapsed, the account footer jumped to the top
+  and its menu opened off screen (measured in WebKit, 951×585).
+- **A still finger sends touchmoves a few px apart** on the inner screen,
+  and WebKit drops the click of a touch whose touchmove was cancelled. The
+  Radix scroll lock (react-remove-scroll) cancelled every move on content
+  that cannot scroll, so menu items ignored taps. A pnpm patch
+  (`patches/`, explained in `pnpm-workspace.yaml`) leaves moves within
+  10px alone; `tests/dom/scroll-lock-tap-slop.test.tsx` pins it.
+
+The cover screen keeps an 84px status column on the right
+(`env(safe-area-inset-right)`; the installed app's viewport is 466px wide
+with 382px usable) and a tap there goes to the system. Everything stops at
+the side safe areas:
+
+- the shells' content column (`[data-slot="sidebar-inset"]`) takes
+  `--safe-right` as a margin, and `--safe-left` below `md`;
+- phone bottom sheets, the search sheet and side / top / bottom `Sheet`s
+  are inset by both in `globals.css`;
+- fixed bars use `--safe-left` / `--safe-right` themselves (tab bar, A–Z
+  rail, reader chrome), toasts get them through the Toaster's offsets, and
+  popper menus through `safeAreaCollisionPadding`.
+
+A new fixed or full-width surface must do the same. Two more rules a
+foldable adds:
+
+- **The layout crosses `md` while the app runs.** State kept for the phone
+  layout must not come back stale: `SidebarMobileReset` closes the nav
+  sheet on the way out, or it reopened by itself after unfold → fold.
+- **Nothing may be sized past its container.** The bookmark tiles' row
+  packing had a minimum height that made one wide tile 383px on a 350px
+  column and the page scrolled sideways (`packIntoRows` now caps a row at
+  the container).
+
+Not done: the reader does not switch to two pages on the unfolded screen
+by itself (951×585 fits a spread; "Double page" is still a manual
+setting), and its pages run under the cover's status column.
+
 ## Testing
 
 `tests/dom/phone-controls-bar.test.tsx` and `tests/dom/az-scrubber.test.tsx`

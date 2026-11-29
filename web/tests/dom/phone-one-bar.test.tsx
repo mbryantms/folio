@@ -111,7 +111,11 @@ describe("phone one-bar shell", () => {
     const rule = css.slice(
       css.indexOf('[data-slot="dialog-content"][data-search-sheet]'),
     );
-    expect(rule).toMatch(/^[^}]*inset: 0 0 auto 0;/);
+    // Top edge, between the side safe areas (the iPhone Duo's cover
+    // screen keeps a status column on the right).
+    expect(rule).toMatch(
+      /^[^}]*inset: 0 var\(--safe-right\) auto var\(--safe-left\);/,
+    );
     expect(rule).toMatch(/^[^}]*max-height: var\(--visual-height, 100dvh\);/);
     expect(rule).toMatch(/^[^}]*padding-top: var\(--safe-top\);/);
     expect(rule).toMatch(/^[^}]*--tw-enter-translate-y: -100%;/);

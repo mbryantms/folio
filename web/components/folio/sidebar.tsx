@@ -73,6 +73,19 @@ function SidebarKeybind() {
   return null;
 }
 
+/** Closes the phone nav sheet when the layout leaves the phone width. The
+ *  vendored provider keeps `openMobile` while the sheet is unmounted, so on
+ *  a foldable (iPhone Duo: 669px upright, 951px on its side) a sheet left
+ *  open before unfolding reopened by itself, with the page locked behind
+ *  it, as soon as the phone was folded or turned upright again. */
+function SidebarMobileReset() {
+  const { isMobile, openMobile, setOpenMobile } = useSidebar();
+  React.useEffect(() => {
+    if (!isMobile && openMobile) setOpenMobile(false);
+  }, [isMobile, openMobile, setOpenMobile]);
+  return null;
+}
+
 export function AppSidebarProvider({
   children,
   ...props
@@ -85,6 +98,7 @@ export function AppSidebarProvider({
     <TooltipProvider delayDuration={0}>
       <UiSidebarProvider {...props}>
         <SidebarKeybind />
+        <SidebarMobileReset />
         {children}
       </UiSidebarProvider>
     </TooltipProvider>
