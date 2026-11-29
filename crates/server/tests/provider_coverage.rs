@@ -1602,3 +1602,190 @@ async fn untagged_early_issues_keep_the_folders_own_volume() {
         assert_eq!(cell(p, "500")["date_match"], "confirmed", "{src}");
     }
 }
+
+// ───────── number-only guards (Incredible Hulk 1968 on prod) ─────────
+
+async fn mount_cv_listing(cv: &MockServer, vol: u32, name: &str, issues: &Issues, id_base: u32) {
+    Mock::given(method("GET"))
+        .and(path("/issues/"))
+        .and(query_param("filter", format!("volume:{vol}")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(cv_env(
+            cv_issue_rows(vol, name, issues, id_base),
+            issues.len(),
+        )))
+        .mount(cv)
+        .await;
+}
+
+/// The Incredible Hulk (1968) folder on prod: #102–130 plus a misfiled
+/// `Giant-Size Hulk 01 (1975).cbz` that parses as #1, every file undated.
+/// An earlier accept ranged that #1 onto "The Incredible Hulks" (2010) by
+/// number alone, and an older automatic range points at numbers the folder
+/// no longer holds. The analysis now shows #1 as a suspected misfiled file
+/// (no range, no per-issue id), reports both automatic rows stale with
+/// their own reasons, never auto-accepts, and Accept removes those rows —
+/// never the user's.
+#[tokio::test]
+async fn misfiled_stray_and_empty_ranges_in_an_undated_folder() {
+    let cv = MockServer::start().await;
+    let metron = MockServer::start().await;
+    let gcd = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/volumes"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(cv_env(
+            json!([{"id": 2406, "name": "The Incredible Hulk", "start_year": "1968",
+                    "publisher": {"id": 31, "name": "Marvel"}, "count_of_issues": 29}]),
+            1,
+        )))
+        .mount(&cv)
+        .await;
+    mount_cv_listing(
+        &cv,
+        2406,
+        "The Incredible Hulk",
+        &monthly(102..=130, 1968, 4),
+        40_000,
+    )
+    .await;
+    mount_cv_listing(
+        &cv,
+        30_000,
+        "The Incredible Hulks",
+        &monthly(1..=12, 2010, 7),
+        50_000,
+    )
+    .await;
+    mount_cv_listing(&cv, 31_000, "Hulk", &monthly(600..=610, 2020, 1), 60_000).await;
+    mount_cv_listing(&cv, 32_000, "Hulk", &monthly(700..=710, 2024, 1), 70_000).await;
+    for server in [&metron, &gcd] {
+        Mock::given(method("GET"))
+            .and(path_regex("^/api/"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(paged(json!([]))))
+            .mount(server)
+            .await;
+    }
+    let app = TestApp::spawn_with_all_providers(cv.uri(), metron.uri(), gcd.uri()).await;
+    let db = app.state().db.clone();
+    let tmp = tempfile::tempdir().unwrap();
+    let lib = seed_library(&db, tmp.path()).await;
+    let mut seed = SeriesSeed::new(lib, "The Incredible Hulk");
+    seed.year = Some(1968);
+    seed.publisher = Some("Marvel".into());
+    let series_id = seed.insert(&db).await;
+    for n in std::iter::once(1u32).chain(102..=130) {
+        let p = tmp.path().join(format!("{series_id}-{n}.cbz"));
+        IssueSeed::new(
+            lib,
+            series_id,
+            &p,
+            format!("{series_id} {n}").as_bytes(),
+            n as f64,
+        )
+        .insert(&db)
+        .await;
+    }
+    set_external_id(
+        &db,
+        "series",
+        &series_id.to_string(),
+        &Identifier::with_canonical_url(Source::ComicVine, "2406", "series"),
+        SetBy::Provider(Source::ComicVine),
+    )
+    .await
+    .unwrap();
+    for (sid, name, year, lo, hi, by) in [
+        (
+            "30000",
+            "The Incredible Hulks",
+            2010,
+            "1",
+            "1",
+            "cross_reference",
+        ),
+        ("31000", "Hulk", 2020, "600", "610", "cross_reference"),
+        ("32000", "Hulk", 2024, "700", "710", "user"),
+    ] {
+        db.execute_unprepared(&format!(
+            "INSERT INTO series_provider_range (id, series_id, source, provider_series_id, provider_series_name, declared_year, range_low, range_high, set_by, first_set_at, last_synced_at) \
+             VALUES ('{}', '{series_id}', 'comicvine', '{sid}', '{name}', {year}, '{lo}', '{hi}', '{by}', now(), now())",
+            Uuid::new_v4()
+        ))
+        .await
+        .unwrap();
+    }
+    let slug = slug_of(&app, series_id).await;
+    let cookie = register_admin(&app).await;
+
+    let body = analyze(&app, &cookie, &slug, true).await;
+    let c = provider(&body, "comicvine");
+    assert_eq!(c["status"], "analyzed", "{c}");
+    assert_eq!(c["main_series_id"], "2406", "{c}");
+    assert_eq!(c["proposed_ranges"], json!([]), "#1 is not proposed: {c}");
+    let misfiled = c["suspected_misfiled"].as_array().unwrap();
+    assert_eq!(misfiled.len(), 1, "{c}");
+    assert_eq!(misfiled[0]["number"], "1");
+    assert_eq!(misfiled[0]["provider_series_id"], "30000");
+    assert_eq!(cell(c, "1")["provider_series_id"], Value::Null, "{c}");
+    assert_eq!(cell(c, "1")["provider_issue_id"], Value::Null);
+    assert_eq!(cell(c, "102")["provider_series_id"], "2406");
+    let stale: Vec<(&str, &str)> = c["stale_ranges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| {
+            (
+                r["provider_series_id"].as_str().unwrap(),
+                r["reason"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        stale,
+        vec![
+            ("30000", "its only issues look misfiled"),
+            ("31000", "no issue in this folder falls inside it"),
+        ],
+        "{c}"
+    );
+    assert_eq!(
+        c["conflicts"],
+        json!([]),
+        "an empty user row is no conflict"
+    );
+    assert_eq!(c["has_changes"], true);
+    assert_eq!(c["auto_acceptable"], false, "{c}");
+    // The auto-accept run left everything in place.
+    assert_eq!(ranges(&app, series_id).await.len(), 3);
+    assert_eq!(
+        audit_count(&app, "admin.series.provider_coverage_accept").await,
+        0
+    );
+
+    let out = accept(&app, &cookie, &slug, json!({"source": "comicvine"})).await;
+    let mut removed: Vec<&str> = out["stale_ranges_removed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["provider_series_id"].as_str().unwrap())
+        .collect();
+    removed.sort_unstable();
+    assert_eq!(removed, ["30000", "31000"], "{out}");
+    assert_eq!(out["ranges_created"], json!([]), "{out}");
+    assert_eq!(out["issue_ids_written"], 29, "#102–130 only: {out}");
+    let rows: Vec<(String, String)> = ranges(&app, series_id)
+        .await
+        .into_iter()
+        .map(|r| (r.provider_series_id, r.set_by))
+        .collect();
+    assert_eq!(rows, vec![("32000".into(), "user".into())]);
+    let stray_ids = entity::external_id::Entity::find()
+        .filter(entity::external_id::Column::EntityType.eq("issue"))
+        .filter(entity::external_id::Column::ExternalId.is_in(["50000", "50001"]))
+        .all(&db)
+        .await
+        .unwrap();
+    assert!(
+        stray_ids.is_empty(),
+        "no id written for the stray: {stray_ids:?}"
+    );
+}

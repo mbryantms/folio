@@ -89,6 +89,7 @@ export function analysisAttention(data: CoverageAnalysisResp): {
         (p.has_changes ||
           p.conflicts.length > 0 ||
           p.stale_ranges.length > 0 ||
+          (p.suspected_misfiled ?? []).length > 0 ||
           p.proposed_ranges.some((r) => r.status === "conflict"))),
   );
   const analysed = data.providers.filter(

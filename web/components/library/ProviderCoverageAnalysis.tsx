@@ -447,6 +447,10 @@ function ProviderBlock({
   const conflictRanges = p.proposed_ranges.filter(
     (r) => r.status === "conflict",
   );
+  const numberOnlyRanges = p.proposed_ranges.filter(
+    (r) => r.number_only && r.status === "new",
+  );
+  const misfiled = p.suspected_misfiled ?? [];
 
   return (
     <section
@@ -515,6 +519,33 @@ function ProviderBlock({
               another series but can&rsquo;t be mapped by range (not a plain
               number).
             </p>
+          )}
+          {(numberOnlyRanges.length > 0 || misfiled.length > 0) && (
+            <ul
+              className="space-y-0.5 text-xs"
+              data-testid={`coverage-number-only-${p.source}`}
+            >
+              {numberOnlyRanges.map((r) => (
+                <li key={`${r.low}-${r.high}`} className="flex gap-1.5">
+                  <AlertTriangle className="text-primary mt-0.5 size-3.5 shrink-0" />
+                  <span>
+                    {r.low === r.high ? `#${r.low}` : `#${r.low}–${r.high}`} →{" "}
+                    {r.provider_series_name ?? `#${r.provider_series_id}`}{" "}
+                    matches by issue number only (no cover dates to compare).
+                    Check those files before you accept.
+                  </span>
+                </li>
+              ))}
+              {misfiled.map((m) => (
+                <li key={m.number} className="flex gap-1.5">
+                  <AlertTriangle className="text-primary mt-0.5 size-3.5 shrink-0" />
+                  <span>
+                    #{m.number} looks misfiled: {m.reason}. Accept leaves it
+                    unmapped.
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
           {(p.conflicts.length > 0 || conflictRanges.length > 0) && (
             <ul className="space-y-0.5 text-xs">

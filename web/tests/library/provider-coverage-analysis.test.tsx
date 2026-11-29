@@ -365,6 +365,60 @@ describe("stale ranges an accept removed", () => {
   });
 });
 
+describe("number-only warnings", () => {
+  it("warns about number-only ranges and suspected misfiled issues", async () => {
+    setViewport(false);
+    const p = provider("comicvine", "ComicVine", "2406", "30000", {
+      confidence: "low",
+      auto_acceptable: false,
+      suspected_misfiled: [
+        {
+          number: "1",
+          provider_series_id: "30000",
+          provider_series_name: "The Incredible Hulks",
+          declared_year: 2010,
+          reason: "far outside this folder's run",
+        },
+      ],
+    });
+    p.proposed_ranges = p.proposed_ranges.map((r) => ({
+      ...r,
+      number_only: true,
+    }));
+    render(
+      <ProviderCoverageAnalysis
+        data={analysis([p])}
+        acceptingSource={null}
+        onAccept={() => {}}
+        onRemoveStale={() => {}}
+      />,
+    );
+    const warn = await screen.findByTestId("coverage-number-only-comicvine");
+    expect(warn.textContent).toContain("#500–501 → Daredevil");
+    expect(warn.textContent).toContain("issue number only");
+    expect(warn.textContent).toContain("#1 looks misfiled");
+  });
+
+  it("a suspected misfiled issue alone needs review", () => {
+    const p = provider("gcd", "GCD", "100", "200", {
+      has_changes: false,
+      proposed_ranges: [],
+      uncovered: [],
+    });
+    expect(analysisAttention(analysis([p])).needsAttention).toBe(false);
+    p.suspected_misfiled = [
+      {
+        number: "1",
+        provider_series_id: "200",
+        provider_series_name: null,
+        declared_year: null,
+        reason: "far outside this folder's run",
+      },
+    ];
+    expect(analysisAttention(analysis([p])).needsAttention).toBe(true);
+  });
+});
+
 describe("analysisAttention (collapsed-by-default rule)", () => {
   const upToDate = (source: string, label: string) =>
     provider(source, label, "100", "200", {
