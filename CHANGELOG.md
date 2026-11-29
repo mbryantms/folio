@@ -13,6 +13,26 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.95.0](https://github.com/mbryantms/folio/compare/v0.94.1...v0.95.0) (2026-11-29)
+
+
+### Added
+
+* **scanner:** take an undated issue's cover date from its filename ([#1850](https://github.com/mbryantms/folio/issues/1850)) ([05f3eab](https://github.com/mbryantms/folio/commit/05f3eab0da655c018d31f21a68510a14adb3f84d))
+
+
+### Fixed
+
+* **coverage:** an undated issue's year floor comes only from lower-numbered issues ([#1849](https://github.com/mbryantms/folio/issues/1849)) ([d49be53](https://github.com/mbryantms/folio/commit/d49be53a4ba57567ecbffa165256ec2af9c710f2))
+* **coverage:** don't let number-only matches range misfiled files ([#1851](https://github.com/mbryantms/folio/issues/1851)) ([cbb1fbb](https://github.com/mbryantms/folio/commit/cbb1fbb68c226c1703c05fab94b52b7d28ed1a4e))
+
+
+### Dependencies
+
+* update dependency @ai-sdk/provider-utils@&lt;4.0.34 to v4.0.69 ([#1845](https://github.com/mbryantms/folio/issues/1845)) ([fe96b4f](https://github.com/mbryantms/folio/commit/fe96b4f5826d61e4990130123c2f89c56ddda545))
+* update dependency lucide-react to v1.81.0 ([#1847](https://github.com/mbryantms/folio/issues/1847)) ([169fe99](https://github.com/mbryantms/folio/commit/169fe9929275fa632015c895f27b6e3a5df76e55))
+* update rust crate sevenz-rust2 to 0.27 ([#1848](https://github.com/mbryantms/folio/issues/1848)) ([3525f50](https://github.com/mbryantms/folio/commit/3525f50cff0b628d5db17a496956dcd6b8b6e837))
+
 ## [0.94.1](https://github.com/mbryantms/folio/compare/v0.94.0...v0.94.1) (2026-11-29)
 
 
