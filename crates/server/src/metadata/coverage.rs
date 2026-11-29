@@ -790,8 +790,6 @@ async fn load_local_rows<C: ConnectionTrait>(
         }
     }
     sort_local(&mut out);
-    // Undated issues take the series' known start as a year floor.
-    let dated_min = out.iter().filter_map(|l| l.year).min();
     let folder_year: Option<i32> = series::Entity::find_by_id(series_id)
         .select_only()
         .column(series::Column::Year)
@@ -799,12 +797,41 @@ async fn load_local_rows<C: ConnectionTrait>(
         .one(db)
         .await?
         .flatten();
-    if let Some(floor) = dated_min.or(folder_year) {
-        for l in out.iter_mut().filter(|l| l.year.is_none()) {
-            l.fallback_year = Some(floor);
-        }
-    }
+    set_fallback_years(&mut out, folder_year);
     Ok((out, excluded))
+}
+
+/// Give every undated issue its year floor ([`LocalCovIssue::fallback_year`]):
+/// the earliest of the folder year and the cover years of the dated issues
+/// numbered **below** it. An issue is never published before a
+/// lower-numbered issue of its run, so those dates bound it; a dated issue
+/// numbered *above* it says nothing about how early it came out. Taking
+/// the earliest dated issue of the whole folder instead let a run whose
+/// early files are untagged inherit a later issue's year: Daredevil (1964)
+/// on prod is tagged from #145 (1977), every undated #1–144 refused the
+/// real 1964–1976 cover dates, and the 1998 volume claimed them by number.
+/// Non-numeric undated issues (`½`, `14AU`) have no place in the order and
+/// take the earliest dated year of the folder, as before.
+fn set_fallback_years(local: &mut [LocalCovIssue], folder_year: Option<i32>) {
+    let dated: Vec<(Option<f64>, i32)> = local
+        .iter()
+        .filter_map(|l| l.year.map(|y| (l.value, y)))
+        .collect();
+    let dated_min = dated.iter().map(|&(_, y)| y).min();
+    for l in local.iter_mut().filter(|l| l.year.is_none()) {
+        let below = match l.value {
+            Some(v) => dated
+                .iter()
+                .filter(|(dv, _)| dv.is_some_and(|dv| dv < v))
+                .map(|&(_, y)| y)
+                .min(),
+            None => dated_min,
+        };
+        l.fallback_year = match (below, folder_year) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
+    }
 }
 
 fn sort_local(local: &mut [LocalCovIssue]) {
@@ -3839,6 +3866,109 @@ mod tests {
         let mut plain = cand("1", &[("1", d(2007, 6))]);
         apply_part_remap(&mut plain);
         assert_eq!(plain.part, None);
+    }
+
+    /// `(year, month)` of the n-th month after `y0`-`m0` (n = 0 → itself).
+    fn month_after(y0: i32, m0: u32, n: u32) -> (i32, u32) {
+        let m = m0 - 1 + n;
+        (y0 + (m / 12) as i32, m % 12 + 1)
+    }
+
+    #[test]
+    fn year_floor_comes_from_lower_numbered_dated_issues_only() {
+        // #1–2 undated, #3 dated 1990, #4 undated, #5 dated 1985 (a
+        // mis-tag), `½` undated; folder says 1988.
+        let mut local = vec![
+            LocalCovIssue::new("1", None, None),
+            LocalCovIssue::new("2", None, None),
+            li("3", 1990, 1),
+            LocalCovIssue::new("4", None, None),
+            li("5", 1985, 1),
+            LocalCovIssue::new("½", None, None),
+        ];
+        set_fallback_years(&mut local, Some(1988));
+        let floors: Vec<Option<i32>> = local.iter().map(|l| l.fallback_year).collect();
+        assert_eq!(
+            floors,
+            vec![
+                Some(1988), // nothing dated below: the folder year
+                Some(1988),
+                None,       // dated: no floor
+                Some(1988), // #3 (1990) is below, the folder year is earlier
+                None,
+                Some(1985), // non-numeric: the earliest dated year
+            ]
+        );
+        // Iron Man (1968) on prod: only #258.1–258.4 (July 2013) are tagged.
+        // The old floor was 2013 for #1–332; now the folder year holds,
+        // also above the out-of-order point issues.
+        let mut im: Vec<LocalCovIssue> = vec![
+            LocalCovIssue::new("1", None, None),
+            LocalCovIssue::new("258", None, None),
+            li("258.1", 2013, 7),
+            li("258.4", 2013, 7),
+            LocalCovIssue::new("259", None, None),
+            LocalCovIssue::new("332", None, None),
+        ];
+        set_fallback_years(&mut im, Some(1968));
+        for l in im.iter().filter(|l| l.year.is_none()) {
+            assert_eq!(l.fallback_year, Some(1968), "#{}", l.canonical);
+            assert_ne!(l.date_match(d(1968, 5)), DateMatch::Conflict);
+        }
+        // No folder year and nothing dated below: no floor at all.
+        let mut bare = vec![LocalCovIssue::new("1", None, None), li("2", 1977, 5)];
+        set_fallback_years(&mut bare, None);
+        assert_eq!(bare[0].fallback_year, None);
+    }
+
+    #[test]
+    fn untagged_early_run_keeps_its_own_series() {
+        // Daredevil (1964) on prod: #1–144 carry no ComicInfo (undated),
+        // #145 onward are tagged. The folder floor used to be the earliest
+        // dated sibling (#145, 1976 here), so every undated issue before
+        // 1973 refused the real volume's dates and the 1998 volume (#1–119)
+        // claimed them by number.
+        let mut local: Vec<LocalCovIssue> = (1..=380u32)
+            .map(|n| {
+                if n < 145 {
+                    LocalCovIssue::new(&n.to_string(), None, None)
+                } else {
+                    let (y, m) = month_after(1964, 4, n - 1);
+                    li(&n.to_string(), y, m as i32)
+                }
+            })
+            .collect();
+        set_fallback_years(&mut local, Some(1964));
+        let vol1: Vec<(String, Option<NaiveDate>)> = (1..=380u32)
+            .map(|n| {
+                let (y, m) = month_after(1964, 4, n - 1);
+                (n.to_string(), d(y, m))
+            })
+            .collect();
+        let vol2: Vec<(String, Option<NaiveDate>)> = (1..=119u32)
+            .map(|n| {
+                let (y, m) = month_after(1998, 11, n - 1);
+                (n.to_string(), d(y, m))
+            })
+            .collect();
+        fn as_refs(v: &[(String, Option<NaiveDate>)]) -> Vec<(&str, Option<NaiveDate>)> {
+            v.iter().map(|(n, dt)| (n.as_str(), *dt)).collect()
+        }
+        let cands = vec![cand("2190", &as_refs(&vol1)), cand("6458", &as_refs(&vol2))];
+        let cover = compute_cover(&local, &cands, None);
+        assert_eq!(cover.main, Some(0), "{cover:?}");
+        assert!(cover.uncovered.is_empty(), "{:?}", cover.uncovered);
+        assert!(
+            cover.ranges.is_empty(),
+            "no range onto 1998: {:?}",
+            cover.ranges
+        );
+        assert_eq!(cover.assignment[0], Some((0, DateMatch::Unknown)), "#1");
+        assert_eq!(cover.assignment[143].map(|a| a.0), Some(0), "#144");
+
+        // The undated floor still refuses a series decades too early.
+        let decoy: Vec<(&str, Option<NaiveDate>)> = vec![("1", d(1941, 1))];
+        assert_eq!(local[0].date_match(decoy[0].1), DateMatch::Conflict);
     }
 
     #[test]
