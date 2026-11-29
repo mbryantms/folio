@@ -18,6 +18,22 @@ pub struct InferredName {
     pub count: Option<i32>,
     pub publisher: Option<String>,
     pub extras: Vec<String>,
+    /// The cover date of the first bracket group that names a *month*
+    /// (`(March 1969)`, `(Mar 1969)`, `(1969-03)`, `(1969-03-00)`).
+    /// Separate from [`Self::year`] because a bare `(1964)` is as often
+    /// the series' start year (Mylar folder/file stamps) as the issue's
+    /// cover year, so only a month-bearing group is trusted as a date.
+    /// The scanner stamps it when the archive carries no
+    /// ComicInfo / MetronInfo cover date.
+    #[serde(default)]
+    pub cover_date: Option<FilenameCoverDate>,
+}
+
+/// A cover date read from a filename group: year plus month (1–12).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FilenameCoverDate {
+    pub year: i32,
+    pub month: i32,
 }
 
 /// Per-library tuning for [`infer_with_opts`]. Both default OFF
@@ -78,24 +94,26 @@ fn pull_groups(input: &str) -> (String, Vec<String>) {
     (cleaned, groups)
 }
 
-/// The publication year carried by a bracket group that is a *date*, not
+/// The publication date carried by a bracket group that is a *date*, not
 /// just a bare year: `(July 1988)`, `(Jul 1988)`, `(2001-06)`,
 /// `(2001-08-00)` (Mylar / ComicRack cover-date stamps) as well as plain
-/// `(1988)`. Anything else — `(of 12)`, `(digital)`, `(1987-2000)` — is
+/// `(1988)`. Returns the year and, when the group names one, the month
+/// (1–12). Anything else — `(of 12)`, `(digital)`, `(1987-2000)` — is
 /// `None`.
-fn year_from_date_group(s: &str) -> Option<i32> {
+fn date_from_group(s: &str) -> Option<(i32, Option<i32>)> {
     if let Some(y) = looks_like_year(s) {
-        return Some(y);
+        return Some((y, None));
     }
     // `Month YYYY` / `Mon YYYY`, case-insensitive.
     let mut words = s.split_whitespace();
-    if let (Some(month), Some(year), None) = (words.next(), words.next(), words.next())
-        && MONTHS.iter().any(|m| {
-            let lc = month.to_ascii_lowercase();
-            lc == *m || (lc.len() == 3 && m.starts_with(lc.as_str()))
-        })
-    {
-        return looks_like_year(year);
+    if let (Some(month), Some(year), None) = (words.next(), words.next(), words.next()) {
+        let lc = month.to_ascii_lowercase();
+        if let Some(idx) = MONTHS
+            .iter()
+            .position(|m| lc == *m || (lc.len() == 3 && m.starts_with(lc.as_str())))
+        {
+            return looks_like_year(year).map(|y| (y, i32::try_from(idx + 1).ok()));
+        }
     }
     // ISO-ish `YYYY-MM` / `YYYY-MM-DD` (day may be `00`).
     let mut parts = s.split('-');
@@ -106,7 +124,12 @@ fn year_from_date_group(s: &str) -> Option<i32> {
         return None;
     }
     let two_digits = |p: &str| p.len() == 2 && p.bytes().all(|b| b.is_ascii_digit());
-    (two_digits(month) && day.is_none_or(two_digits)).then_some(year)
+    if !(two_digits(month) && day.is_none_or(two_digits)) {
+        return None;
+    }
+    // `00` / `13`+ is still a year stamp, just not a usable month.
+    let month = month.parse::<i32>().ok().filter(|m| (1..=12).contains(m));
+    Some((year, month))
 }
 
 const MONTHS: [&str; 12] = [
@@ -268,11 +291,21 @@ pub fn infer_with_opts(filename: &str, opts: InferOpts) -> InferredName {
 
     for group in groups {
         let trimmed = group.trim();
-        if let Some(year) = year_from_date_group(trimmed)
-            && out.year.is_none()
-        {
-            out.year = Some(year);
-            continue;
+        if let Some((year, month)) = date_from_group(trimmed) {
+            if out.cover_date.is_none()
+                && let Some(month) = month
+            {
+                out.cover_date = Some(FilenameCoverDate { year, month });
+            }
+            if out.year.is_none() {
+                out.year = Some(year);
+                continue;
+            }
+            // A second date group: the year is taken, but a later
+            // month-bearing group still consumed its cover date above.
+            if month.is_some() {
+                continue;
+            }
         }
         if let Some(rest) = trimmed.strip_prefix("of ")
             && let Ok(n) = rest.parse::<i32>()
@@ -432,7 +465,37 @@ mod tests {
         ] {
             let i = infer(&format!("X 001 {junk}.cbz"));
             assert_eq!(i.year, None, "{junk}");
+            assert_eq!(i.cover_date, None, "{junk}");
         }
+    }
+
+    #[test]
+    fn cover_date_groups_supply_the_month() {
+        let cd = |year, month| Some(FilenameCoverDate { year, month });
+        // The Mylar shape the coverage matcher needs dated.
+        let i = infer("X V1964 050 (March 1969).cbz");
+        assert_eq!(i.number.as_deref(), Some("050"));
+        assert_eq!(i.year, Some(1969));
+        assert_eq!(i.cover_date, cd(1969, 3));
+        assert_eq!(infer("X 001 (Mar 1969).cbz").cover_date, cd(1969, 3));
+        assert_eq!(infer("X 001 (may 1970).cbz").cover_date, cd(1970, 5));
+        assert_eq!(infer("X 001 (1969-03).cbz").cover_date, cd(1969, 3));
+        assert_eq!(infer("X 001 (2001-08-00).cbz").cover_date, cd(2001, 8));
+        // A bare year is not a cover date: it is as often the series'
+        // start year.
+        let i = infer("X 001 (1964).cbz");
+        assert_eq!((i.year, i.cover_date), (Some(1964), None));
+        // A month-less ISO stamp keeps its year, no month.
+        let i = infer("X 001 (2001-00).cbz");
+        assert_eq!((i.year, i.cover_date), (Some(2001), None));
+        assert_eq!(infer("X 001 (2001-13).cbz").cover_date, None);
+        // A series-year group ahead of the cover-date group: `year`
+        // stays first-group-wins, the cover date comes from the dated
+        // group, and neither lands in `extras`.
+        let i = infer("Daredevil (1964) 050 (March 1969) (digital).cbz");
+        assert_eq!(i.year, Some(1964));
+        assert_eq!(i.cover_date, cd(1969, 3));
+        assert_eq!(i.extras, vec!["digital"]);
     }
 
     #[test]

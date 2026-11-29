@@ -640,6 +640,8 @@ without per-library configuration.
        ([process.rs:511 (insert path) and update path equivalent](../../crates/server/src/library/scanner/process.rs#L511))
      - `special_type` classification (spec §6.5) — see
        "special_type precedence" below
+     - cover date fallback from the filename — see "Cover date from
+       the filename" in Re-scan behaviour
   4. **Stamp `last_scanned_at`**
      ([mod.rs:1621–1631](../../crates/server/src/library/scanner/mod.rs#L1621-L1631))
      so the next scan's folder mtime fast-path can fire.
@@ -898,6 +900,26 @@ the DB:
   `writers::set_external_id`'s own precedence rule. (The legacy
   `issues.user_edited` JSON list was retired in WP-3.7 — see
   [schema-restructure.md](schema-restructure.md#retirement-of-issueuser_edited-wp-37).)
+- **Cover date from the filename** — when the archive's ComicInfo /
+  MetronInfo carries no part of a cover date (no `<Year>`, `<Month>` or
+  `<Day>`), the scanner stamps `issues.year` / `month` from the
+  filename's first month-bearing date group: `(March 1969)`,
+  `(Mar 1969)`, `(1969-03)`, `(1969-03-00)`
+  (`parsers::filename::InferredName::cover_date`). Mylar names undated
+  downloads this way (`Daredevil V1964 050 (March 1969).cbz`), and
+  without it those issues reached the coverage matcher undated. A bare
+  `(1964)` is **not** a cover date (in Mylar names it is usually the
+  series' start year), so it never dates an issue. The choice is
+  all-or-nothing: a ComicInfo year is never topped up with a filename
+  month, and `day` stays NULL. Provenance is `cover_date` →
+  `scanner_inference`, the same file-tier value filename-inferred
+  volume and publisher already use, so it needs no tier of its own:
+  the filename can only fill a date the XML lacks (so it never competes
+  with `comicinfo` / `metroninfo`), file-tier rows are rewritten on
+  every rescan (a later ComicInfo date replaces it and the row moves to
+  `comicinfo`), and `protected(F::CoverDate)` keeps a user pin or a
+  provider date as before. Tests:
+  `crates/server/tests/scanner_filename_cover_date.rs`.
 - **Thumbnail invalidation only on content change** — the update path
   recomputes `content_changed = !row_matches_file(row, size, mtime)`
   ([process.rs:339](../../crates/server/src/library/scanner/process.rs#L339))

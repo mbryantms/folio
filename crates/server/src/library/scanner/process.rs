@@ -1548,15 +1548,34 @@ pub async fn persist_prepared<C: ConnectionTrait + sea_orm::TransactionTrait>(
             .as_deref()
             .is_some_and(|s| !s.trim().is_empty());
 
+    // Cover date: the archive's ComicInfo / MetronInfo date when it has
+    // any part of one, else the filename's `(Month YYYY)` / `(YYYY-MM)`
+    // group (Mylar names undated downloads `X V1964 050 (March 1969)`).
+    // All-or-nothing: a sidecar year is never topped up with a filename
+    // month. A bare `(1964)` is not a cover date (it is as often the
+    // series' start year), so it never reaches here.
+    let cover_date_from_file = info.year.is_some() || info.month.is_some() || info.day.is_some();
+    let (cover_year, cover_month, cover_day) = if cover_date_from_file {
+        (info.year, info.month, info.day)
+    } else {
+        inferred
+            .cover_date
+            .map_or((None, None, None), |d| (Some(d.year), Some(d.month), None))
+    };
+
     // Per-field provenance consequences of this parse — computed once,
     // written after whichever stamp branch runs.
     let (prov_pairs, prov_absent) = file_provenance_plan(
         &info,
         &metron_fields,
-        resolved_volume.is_some(),
-        volume_from_file,
-        publisher_present,
-        publisher_from_file,
+        FileInferred {
+            volume_present: resolved_volume.is_some(),
+            volume_from_file,
+            publisher_present,
+            publisher_from_file,
+            cover_date_present: cover_year.is_some(),
+            cover_date_from_file,
+        },
     );
 
     // Build issue. (Series identity was resolved by the caller in process_folder.)
@@ -1756,9 +1775,9 @@ pub async fn persist_prepared<C: ConnectionTrait + sea_orm::TransactionTrait>(
             am.volume = Set(resolved_volume);
         }
         if !protected(F::CoverDate) {
-            am.year = Set(info.year);
-            am.month = Set(info.month);
-            am.day = Set(info.day);
+            am.year = Set(cover_year);
+            am.month = Set(cover_month);
+            am.day = Set(cover_day);
         }
         if !protected(F::Description) {
             am.summary = Set(info.summary.clone());
@@ -2085,9 +2104,9 @@ pub async fn persist_prepared<C: ConnectionTrait + sea_orm::TransactionTrait>(
             // Same plausibility gate as the update path — resolved once
             // above the branch split, alongside its provenance flag.
             volume: Set(resolved_volume),
-            year: Set(info.year),
-            month: Set(info.month),
-            day: Set(info.day),
+            year: Set(cover_year),
+            month: Set(cover_month),
+            day: Set(cover_day),
             summary: Set(info.summary.clone()),
             notes: Set(info.notes.clone()),
             language_code: Set(info.language_iso.clone()),
@@ -3078,13 +3097,24 @@ fn merge_metron_into_comicinfo(
 /// - Volume + publisher may fall back to filename/folder inference;
 ///   the caller passes which side won so those attribute as
 ///   `scanner_inference` instead of a file code.
-fn file_provenance_plan(
-    info: &ComicInfo,
-    metron_fields: &std::collections::HashSet<String>,
+/// The fields where filename / folder inference backstops the sidecar
+/// XML: whether each resolved to a value, and whether that value came
+/// from the XML (`comicinfo` / `metroninfo`) or from inference
+/// (`scanner_inference`).
+#[derive(Clone, Copy, Debug)]
+struct FileInferred {
     volume_present: bool,
     volume_from_file: bool,
     publisher_present: bool,
     publisher_from_file: bool,
+    cover_date_present: bool,
+    cover_date_from_file: bool,
+}
+
+fn file_provenance_plan(
+    info: &ComicInfo,
+    metron_fields: &std::collections::HashSet<String>,
+    inferred: FileInferred,
 ) -> (
     Vec<(
         crate::metadata::MetadataField,
@@ -3123,8 +3153,8 @@ fn file_provenance_plan(
     record(F::CommunityRating, info.community_rating.is_some(), None);
     record(
         F::CoverDate,
-        info.year.is_some() || info.month.is_some() || info.day.is_some(),
-        None,
+        inferred.cover_date_present,
+        (!inferred.cover_date_from_file).then_some(SetBy::ScannerInference),
     );
     record(F::Characters, has(&info.characters), None);
     record(F::Teams, has(&info.teams), None);
@@ -3147,13 +3177,13 @@ fn file_provenance_plan(
     record(F::Credits, any_credit, None);
     record(
         F::Volume,
-        volume_present,
-        (!volume_from_file).then_some(SetBy::ScannerInference),
+        inferred.volume_present,
+        (!inferred.volume_from_file).then_some(SetBy::ScannerInference),
     );
     record(
         F::Publisher,
-        publisher_present,
-        (!publisher_from_file).then_some(SetBy::ScannerInference),
+        inferred.publisher_present,
+        (!inferred.publisher_from_file).then_some(SetBy::ScannerInference),
     );
     (pairs, absent)
 }
