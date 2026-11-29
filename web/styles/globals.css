@@ -696,7 +696,11 @@ body {
 @layer utilities {
   @media (width < 40rem) {
     [data-slot="dialog-content"][data-slot="dialog-content"] {
-      inset: auto 0 var(--keyboard-inset, 0px) 0;
+      /* Side insets: the iPhone Duo's cover screen keeps an 84px status
+       * column on the right, a landscape phone its notch. `width: auto`
+       * lets left + right size the sheet (upstream sets `w-full`). */
+      inset: auto var(--safe-right) var(--keyboard-inset, 0px) var(--safe-left);
+      width: auto;
       max-width: none;
       max-height: calc(var(--visual-height, 100dvh) * 0.85);
       overflow-y: auto;
@@ -717,7 +721,7 @@ body {
      * #top-edge stays the element at the edge). Same specificity as the
      * bottom-sheet rule above and later in the file, so it wins. */
     [data-slot="dialog-content"][data-search-sheet] {
-      inset: 0 0 auto 0;
+      inset: 0 var(--safe-right) auto var(--safe-left);
       max-height: var(--visual-height, 100dvh);
       padding-top: var(--safe-top);
       padding-bottom: 0;
@@ -834,6 +838,36 @@ body {
       max-width: var(--sheet-max-w, var(--container-sm));
     }
   }
+  /* Sheets stop at the side safe areas (the iPhone Duo's cover screen has
+   * an 84px status column on the right; taps there go to the system). A
+   * full-width phone sheet (`w-full`) is capped to the room between them. */
+  [data-slot="sheet-content"][data-slot="sheet-content"][data-side="right"] {
+    right: var(--safe-right);
+  }
+  [data-slot="sheet-content"][data-slot="sheet-content"][data-side="top"],
+  [data-slot="sheet-content"][data-slot="sheet-content"][data-side="bottom"] {
+    right: var(--safe-right);
+    left: var(--safe-left);
+  }
+  @media (width < 40rem) {
+    [data-slot="sheet-content"][data-slot="sheet-content"][data-side="left"],
+    [data-slot="sheet-content"][data-slot="sheet-content"][data-side="right"] {
+      max-width: calc(100% - var(--safe-left) - var(--safe-right));
+    }
+  }
+  /* The shells' content column does the same: page controls at the right
+   * edge (View options, the page's More menu) sat under that column. The
+   * left inset applies only below md, where no sidebar rail holds that
+   * edge. Margin, not padding, so rows that bleed to the column's edges
+   * (`-mx-4`) end at the safe area too. */
+  [data-slot="sidebar-inset"] {
+    margin-right: var(--safe-right);
+  }
+  @media (width < 48rem) {
+    [data-slot="sidebar-inset"] {
+      margin-left: var(--safe-left);
+    }
+  }
   /* Every sheet side scrolls its own overflow (vertical only: a child
    * wider than a phone must not pan the sheet sideways; wide tables carry
    * their own scroller). Single selector on purpose: a caller's
@@ -861,6 +895,15 @@ body {
     --overlay-bottom: calc(var(--bottom-tab-h) + var(--safe-bottom) + 16px);
   }
 }
+/* Sonner sizes a phone toast as `100% - left offset * 2`, which assumes
+ * equal side insets. The iPhone Duo's cover screen has one only on the
+ * right (the 84px status column), so the toast ran under it. */
+@media (max-width: 600px) {
+  [data-sonner-toaster][data-sonner-toaster] [data-sonner-toast] {
+    width: calc(100% - var(--mobile-offset-left) - var(--mobile-offset-right));
+  }
+}
+
 /* Toast buttons. Sonner injects its own stylesheet at runtime, unlayered,
  * and paints the action button with the toast's colours inverted (white on
  * the dark themes) and the cancel button with a hard-coded white veil;

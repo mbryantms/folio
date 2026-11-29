@@ -96,7 +96,7 @@ export function AtoZScrubber({
           // the art. The grids keep two
           // columns regardless via the half-width floor in
           // `computeColumnsPerRow` / `COVER_GRID_COLUMNS`.
-          "fixed top-(--topbar-h) right-0 bottom-[calc(var(--bottom-tab-h)+var(--safe-bottom))] z-20 flex w-6 touch-none flex-col items-stretch justify-center py-2 select-none sm:hidden",
+          "fixed top-(--topbar-h) right-(--safe-right) bottom-[calc(var(--bottom-tab-h)+var(--safe-bottom))] z-20 flex w-6 touch-none flex-col items-stretch justify-center py-2 select-none sm:hidden",
           className,
         )}
       >
@@ -133,7 +133,7 @@ export function AtoZScrubber({
       {previewLabel ? (
         <div
           aria-hidden="true"
-          className="bg-foreground text-background fixed top-1/2 right-8 z-30 grid size-14 -translate-y-1/2 place-items-center rounded-full text-2xl font-semibold shadow-lg sm:hidden"
+          className="bg-foreground text-background fixed top-1/2 right-[calc(var(--safe-right)+2rem)] z-30 grid size-14 -translate-y-1/2 place-items-center rounded-full text-2xl font-semibold shadow-lg sm:hidden"
         >
           {previewLabel}
         </div>

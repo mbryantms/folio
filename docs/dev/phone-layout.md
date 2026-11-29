@@ -357,9 +357,32 @@ Two of its WebKit quirks are handled in shared code, so pages need nothing:
   10px alone; `tests/dom/scroll-lock-tap-slop.test.tsx` pins it.
 
 The cover screen keeps an 84px status column on the right
-(`env(safe-area-inset-right)`): fixed bars use `--safe-left` /
-`--safe-right` and popper menus take both through
-`safeAreaCollisionPadding`, so keep new fixed surfaces on those.
+(`env(safe-area-inset-right)`; the installed app's viewport is 466px wide
+with 382px usable) and a tap there goes to the system. Everything stops at
+the side safe areas:
+
+- the shells' content column (`[data-slot="sidebar-inset"]`) takes
+  `--safe-right` as a margin, and `--safe-left` below `md`;
+- phone bottom sheets, the search sheet and side / top / bottom `Sheet`s
+  are inset by both in `globals.css`;
+- fixed bars use `--safe-left` / `--safe-right` themselves (tab bar, A–Z
+  rail, reader chrome), toasts get them through the Toaster's offsets, and
+  popper menus through `safeAreaCollisionPadding`.
+
+A new fixed or full-width surface must do the same. Two more rules a
+foldable adds:
+
+- **The layout crosses `md` while the app runs.** State kept for the phone
+  layout must not come back stale: `SidebarMobileReset` closes the nav
+  sheet on the way out, or it reopened by itself after unfold → fold.
+- **Nothing may be sized past its container.** The bookmark tiles' row
+  packing had a minimum height that made one wide tile 383px on a 350px
+  column and the page scrolled sideways (`packIntoRows` now caps a row at
+  the container).
+
+Not done: the reader does not switch to two pages on the unfolded screen
+by itself (951×585 fits a spread; "Double page" is still a manual
+setting), and its pages run under the cover's status column.
 
 ## Testing
 
