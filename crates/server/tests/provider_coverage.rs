@@ -1545,3 +1545,60 @@ async fn undated_folder_is_not_claimed_by_a_series_decades_earlier() {
             .any(|r| r.as_str().unwrap().contains("matched by number only"))
     );
 }
+
+/// Daredevil (1964) on prod: the early files carry no ComicInfo (undated)
+/// and only the later ones are tagged. The year floor for an undated issue
+/// used to be the earliest dated sibling of the whole folder — here #500
+/// (2009) — so #1–5 refused the 1964 volume's cover dates (and the 1998
+/// volume's too) and came back uncovered; on prod, with tags from 1977,
+/// the 1998 volume claimed #1–110. The floor now comes only from dated
+/// issues numbered below the undated one, else the folder year (1964).
+#[tokio::test]
+async fn untagged_early_issues_keep_the_folders_own_volume() {
+    let (app, _cv, _metron, _gcd) = daredevil_app().await;
+    let db = app.state().db.clone();
+    let tmp = tempfile::tempdir().unwrap();
+    let lib = seed_library(&db, tmp.path()).await;
+    let mut seed = SeriesSeed::new(lib, "Daredevil");
+    seed.year = Some(1964);
+    seed.publisher = Some("Marvel".into());
+    let series_id = seed.insert(&db).await;
+    for n in 1..=5u32 {
+        let p = tmp.path().join(format!("{series_id}-{n}.cbz"));
+        IssueSeed::new(
+            lib,
+            series_id,
+            &p,
+            format!("{series_id} {n}").as_bytes(),
+            n as f64,
+        )
+        .insert(&db)
+        .await;
+    }
+    seed_issues(
+        &app,
+        lib,
+        series_id,
+        tmp.path(),
+        &[(500.0, 2009, 10), (501.0, 2009, 11), (502.0, 2009, 12)],
+    )
+    .await;
+    let slug = slug_of(&app, series_id).await;
+    let cookie = register_admin(&app).await;
+
+    let body = analyze(&app, &cookie, &slug, false).await;
+    assert_eq!(body["local_issues"].as_array().unwrap().len(), 8);
+    for (src, vol1) in [("comicvine", "2190"), ("metron", "100"), ("gcd", "3000")] {
+        let p = provider(&body, src);
+        assert_eq!(p["status"], "analyzed", "{src}: {p}");
+        assert_eq!(p["main_series_id"], vol1, "{src}: {p}");
+        assert_eq!(p["uncovered"], json!([]), "{src}: {p}");
+        assert_eq!(p["proposed_ranges"], json!([]), "{src}: {p}");
+        for n in ["1", "5"] {
+            let c = cell(p, n);
+            assert_eq!(c["provider_series_id"], vol1, "{src} #{n}: {c}");
+            assert_eq!(c["date_match"], "unknown", "{src} #{n}: {c}");
+        }
+        assert_eq!(cell(p, "500")["date_match"], "confirmed", "{src}");
+    }
+}
