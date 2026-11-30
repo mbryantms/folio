@@ -13,6 +13,13 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.95.6](https://github.com/mbryantms/folio/compare/v0.95.5...v0.95.6) (2026-11-30)
+
+
+### Fixed
+
+* **pwa:** apply the confirmed viewport remedy the moment the app shows ([#1873](https://github.com/mbryantms/folio/issues/1873)) ([02fe2b1](https://github.com/mbryantms/folio/commit/02fe2b18514b625e723e2a5051c76c9ee735d8b9))
+
 ## [0.95.5](https://github.com/mbryantms/folio/compare/v0.95.4...v0.95.5) (2026-11-30)
 
 
