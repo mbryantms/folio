@@ -32,9 +32,11 @@ import { isStandaloneDisplay } from "@/lib/pwa/display-mode";
  * the height is positive, so either reading is this state, and it gets
  * the same rewrite.
  *
- * Which remedy, if any, cures either state on the Duo is NOT verified; the log below
- * (in Settings → Copy display details) records each check and try so the
- * next capture from the device says.
+ * Confirmed on the Duo for the short viewport (capture of 2026-11-30):
+ * the `fit` remedy took 587px back to 669px within 0.2s. The detached
+ * state has not been seen again since, so it is unconfirmed there. The
+ * log below (in Settings → Copy display details) records each check and
+ * try.
  */
 export interface ViewportEvent {
   /** Seconds since the page loaded. */
@@ -223,8 +225,22 @@ export function installViewportResume(): () => void {
     timer = setTimeout(attempt, SETTLE_MS);
   };
   const onVisibility = () => {
-    if (document.visibilityState === "visible") tries = 0;
-    check(`visibility ${document.visibilityState}`);
+    if (document.visibilityState !== "visible") {
+      check("visibility hidden");
+      return;
+    }
+    tries = 0;
+    // The height is already wrong while the app sits in the switcher, so
+    // apply the confirmed remedy the moment the app shows instead of
+    // after the settle wait (a visible half-second dip on the Duo). It
+    // does not count as a try: if the return's later resizes undo it,
+    // the settled pass below starts from the first remedy as before.
+    const event = record("visibility visible");
+    if (!broken(event)) return;
+    nudge(REMEDIES[0]);
+    record(`early ${REMEDIES[0]}`);
+    clearTimeout(timer);
+    timer = setTimeout(attempt, SETTLE_MS);
   };
   const onPageShow = () => {
     tries = 0;
