@@ -62,17 +62,22 @@ it("changes the viewport meta when the app returns shrunk, and restores it", () 
   units = { svh: 587, lvh: 669, dvh: 587 };
   const set = vi.spyOn(meta, "content", "set");
   comeBack();
-  // Nothing until the return has settled.
-  expect(set).not.toHaveBeenCalled();
   vi.advanceTimersByTime(300);
   expect(meta.content).toContain("viewport-fit=auto");
   // WebKit recomputes: the viewport is whole again.
   units = { svh: 669, lvh: 669, dvh: 669 };
   vi.advanceTimersByTime(2000);
   expect(meta.content).toBe(CONTENT);
-  expect(set).toHaveBeenCalledTimes(2);
+  // Early remedy and its restore, then the settled one and its restore.
+  expect(set).toHaveBeenCalledTimes(4);
   expect(viewportLog().map((e) => e.why)).toEqual(
-    expect.arrayContaining(["start", "settled", "nudge 1 fit", "after nudge"]),
+    expect.arrayContaining([
+      "start",
+      "early fit",
+      "settled",
+      "nudge 1 fit",
+      "after nudge",
+    ]),
   );
   dispose();
 });
@@ -194,5 +199,30 @@ it("leaves the offset alone while a field has the keyboard up", () => {
   vi.advanceTimersByTime(2000);
   expect(set).not.toHaveBeenCalled();
   input.remove();
+  dispose();
+});
+
+it("applies the confirmed remedy the moment the app shows, without spending a try", () => {
+  const dispose = installViewportResume();
+  units = { svh: 587, lvh: 669, dvh: 587 };
+  comeBack();
+  expect(meta.content).toContain("viewport-fit=auto");
+  expect(viewportLog().at(-1)!.why).toBe("early fit");
+  // The return's later resizes undid it: the settled pass starts at one.
+  vi.advanceTimersByTime(300);
+  expect(viewportLog().at(-1)!.why).toBe("nudge 1 fit");
+  dispose();
+});
+
+it("stops after the early remedy when it worked", () => {
+  const dispose = installViewportResume();
+  units = { svh: 587, lvh: 669, dvh: 587 };
+  comeBack();
+  units = { svh: 669, lvh: 669, dvh: 669 };
+  vi.advanceTimersByTime(5000);
+  expect(meta.content).toBe(CONTENT);
+  const after = viewportLog();
+  const mine = after.slice(after.findLastIndex((e) => e.why === "early fit"));
+  expect(mine.some((e) => e.why.startsWith("nudge"))).toBe(false);
   dispose();
 });

@@ -366,7 +366,9 @@ Two of its WebKit quirks are handled in shared code, so pages need nothing:
   content did nothing on the device (three tries, still 587px), so it now
   tries three real changes in turn (`REMEDIES`: `viewport-fit` to `auto`,
   an added `height=device-height`, a fixed width), each put back after
-  120ms. None is confirmed on the device yet; Settings → Theme → Copy
+  120ms. `fit` is confirmed on the device (587px back to 669px within
+  0.2s) and is applied the moment the app becomes visible, with the
+  settled pass as the fallback; Settings → Theme → Copy
   display details carries the check log, which names each remedy tried.
 
 - **The top bar and sidebar scroll away with the content** (opened
