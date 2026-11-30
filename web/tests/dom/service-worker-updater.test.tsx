@@ -7,7 +7,9 @@ const state = vi.hoisted(() => ({
   skip: vi.fn(),
   update: vi.fn(),
   toast: vi.fn(),
+  reload: vi.fn(),
 }));
+vi.mock("@/lib/pwa/reload", () => ({ reloadPage: state.reload }));
 vi.mock("@serwist/window", () => ({
   Serwist: class {
     register = state.register;
@@ -24,7 +26,12 @@ vi.mock("@serwist/window", () => ({
 vi.mock("sonner", () => ({
   toast: { message: state.toast, error: vi.fn(), dismiss: vi.fn() },
 }));
-import { ServiceWorkerUpdater } from "@/components/ServiceWorkerUpdater";
+import {
+  ACCEPT_RELOAD_FALLBACK_MS,
+  LATER_SNOOZE_MS,
+  ServiceWorkerUpdater,
+  UNANSWERED_SNOOZE_MS,
+} from "@/components/ServiceWorkerUpdater";
 beforeEach(() => {
   vi.stubEnv("NODE_ENV", "production");
   state.register.mockResolvedValue(undefined);
@@ -162,5 +169,117 @@ describe("reload over an edited form", () => {
     fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(state.skip).not.toHaveBeenCalled();
+  });
+});
+
+describe("one offer per release", () => {
+  function foreground() {
+    document.dispatchEvent(new Event("visibilitychange"));
+  }
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("does not offer again on every return to the app", async () => {
+    render(<ServiceWorkerUpdater />);
+    await act(async () => {
+      state.listeners.waiting!();
+    });
+    expect(state.toast).toHaveBeenCalledTimes(1);
+    // Reopening the app, again and again, with the offer left unanswered.
+    for (let i = 0; i < 5; i++) {
+      vi.advanceTimersByTime(60_000);
+      foreground();
+    }
+    expect(state.toast).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(UNANSWERED_SNOOZE_MS);
+    foreground();
+    expect(state.toast).toHaveBeenCalledTimes(2);
+  });
+
+  it("holds the offer back longer after Later", async () => {
+    render(<ServiceWorkerUpdater />);
+    await act(async () => {
+      state.listeners.waiting!();
+    });
+    state.toast.mock.calls.at(-1)![1].cancel.onClick();
+    vi.advanceTimersByTime(UNANSWERED_SNOOZE_MS + 60_000);
+    foreground();
+    expect(state.toast).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(LATER_SNOOZE_MS);
+    foreground();
+    expect(state.toast).toHaveBeenCalledTimes(2);
+  });
+
+  it("still offers at once when asked from Settings", async () => {
+    render(<ServiceWorkerUpdater />);
+    await act(async () => {
+      state.listeners.waiting!();
+    });
+    state.toast.mock.calls.at(-1)![1].cancel.onClick();
+    window.dispatchEvent(new Event("folio:check-update"));
+    expect(state.toast).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("Reload always reloads", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  async function accept() {
+    render(<ServiceWorkerUpdater />);
+    await act(async () => {
+      state.listeners.waiting!();
+    });
+    await act(async () => {
+      state.toast.mock.calls.at(-1)![1].action.onClick();
+    });
+  }
+
+  it("reloads at once when no worker is waiting any more", async () => {
+    // The new worker already activated (this page was uncontrolled or
+    // suspended at the time), so no change of controller will follow.
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: {
+        getRegistration: vi.fn().mockResolvedValue({ active: {} }),
+      },
+    });
+    await accept();
+    expect(state.reload).toHaveBeenCalledOnce();
+  });
+
+  it("waits for the waiting worker, then reloads anyway", async () => {
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: {
+        getRegistration: vi.fn().mockResolvedValue({ waiting: {} }),
+      },
+    });
+    await accept();
+    expect(state.skip).toHaveBeenCalledOnce();
+    expect(state.reload).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(ACCEPT_RELOAD_FALLBACK_MS);
+    expect(state.reload).toHaveBeenCalledOnce();
+  });
+
+  it("reloads when the new worker takes control", async () => {
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: {
+        getRegistration: vi.fn().mockResolvedValue({ waiting: {} }),
+      },
+    });
+    await accept();
+    await act(async () => {
+      state.listeners.controlling!();
+    });
+    expect(state.reload).toHaveBeenCalledOnce();
   });
 });
