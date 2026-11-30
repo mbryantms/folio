@@ -733,6 +733,7 @@ export function MetadataMatchForm({
           canOverride={isAdmin}
           canApply={isAdmin}
           onRevertPin={onRevertPin}
+          scrollRegion={embedded ? "parent" : "own"}
         />
       ) : compareMode ? (
         <MetadataCompareView
@@ -752,6 +753,7 @@ export function MetadataMatchForm({
           onApply={onConfirmCompositeApply}
           isApplying={compositeApply.isPending}
           canApply={isAdmin}
+          scrollRegion={embedded ? "parent" : "own"}
         />
       ) : (
         <div className={embedded ? "" : "max-h-[50vh] overflow-y-auto pr-1"}>
