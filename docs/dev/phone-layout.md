@@ -360,10 +360,23 @@ Two of its WebKit quirks are handled in shared code, so pages need nothing:
   (unfolded, landscape): a fresh launch is right, but on return the page
   is laid out in 587px while `100lvh` is 669px, and the 82px shows as a
   blank band above the app. The layout cannot close it (every value the
-  page reads is consistent), so `lib/pwa/viewport-resume.ts` rewrites the
-  viewport meta when an installed app returns with `100svh` shorter than
-  `100lvh`, to make WebKit recompute. Not yet confirmed on the device;
-  Settings → Theme → Copy display details carries the check log.
+  page reads is consistent), so `lib/pwa/viewport-resume.ts` changes the
+  viewport meta for a moment when an installed app returns with `100svh`
+  shorter than `100lvh`, to make WebKit recompute. Appending ", " to the
+  content did nothing on the device (three tries, still 587px), so it now
+  tries three real changes in turn (`REMEDIES`: `viewport-fit` to `auto`,
+  an added `height=device-height`, a fixed width), each put back after
+  120ms. None is confirmed on the device yet; Settings → Theme → Copy
+  display details carries the check log, which names each remedy tried.
+
+- **The top bar and sidebar scroll away with the content** (opened
+  folded, then unfolded): the heights agree, but the layout viewport
+  stops following the scroll, and sticky / fixed elements pin to it. The
+  sign is `visualViewport.offsetTop` above zero with no keyboard and no
+  pinch zoom (651px at scroll 1775 in the capture), with WebKit's own
+  `visualViewport.height` reading 0. The same module checks for it on
+  visual-viewport scroll and applies the same remedies. Not yet confirmed
+  on the device either; log entries carry `visual: [offsetTop, height]`.
 
 The cover screen keeps an 84px status column on the right
 (`env(safe-area-inset-right)`; the installed app's viewport is 466px wide
