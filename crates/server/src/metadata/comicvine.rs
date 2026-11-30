@@ -308,7 +308,8 @@ impl ComicVineClient {
         // The shared layer already retried transport errors + 5xx; what
         // comes back is a 2xx/3xx/4xx to classify. 4xx (other than 429)
         // is still parsed since CV puts its real status in the envelope.
-        let resp = http::send_with_retry(build, &opts, &redact_api_key).await?;
+        let resp = http::send_with_retry(build, &opts, &redact_api_key, || self.reserve_slot(path))
+            .await?;
         let status = resp.status;
         if status.as_u16() == 429 {
             let retry_after_secs =
