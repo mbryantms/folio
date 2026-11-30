@@ -37,6 +37,26 @@ export interface DisplayDiagnostics {
   /** Top and height of the first page header and of `#top-edge`. */
   header: [number, number] | null;
   topEdge: [number, number] | null;
+  /** Heights of `100svh`, `100lvh` and `100dvh`: a stale one disagrees
+   *  with `inner`. */
+  viewportUnits: [number, number, number];
+  /** The desktop sidebar rail: its box, the track it sticks within, and
+   *  how it is positioned. `null` when no rail is shown. */
+  rail: {
+    box: [number, number];
+    track: [number, number] | null;
+    position: string;
+    top: string;
+  } | null;
+  /** Anything that can stop sticky bars from sticking: a scroll lock left
+   *  on `<body>`, or an ancestor of the rail that clips or scrolls. */
+  scrolling: {
+    html: string;
+    body: string;
+    bodyLocked: boolean;
+    bodyStyle: string | null;
+    clippingAncestors: string[];
+  };
   serviceWorker: {
     controller: string | null;
     active: string | null;
@@ -67,10 +87,54 @@ function box(element: Element | null): [number, number] | null {
   return [Math.round(rect.top), Math.round(rect.height)];
 }
 
+function unitHeights(): [number, number, number] {
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "position:fixed;visibility:hidden;pointer-events:none;width:0";
+  document.body.appendChild(probe);
+  const heights = ["100svh", "100lvh", "100dvh"].map((height) => {
+    probe.style.height = height;
+    return Math.round(probe.getBoundingClientRect().height);
+  }) as [number, number, number];
+  probe.remove();
+  return heights;
+}
+
+function overflowOf(element: Element): string {
+  const style = getComputedStyle(element);
+  return `${style.overflowX}/${style.overflowY}`;
+}
+
+function railDetails(): Pick<DisplayDiagnostics, "rail"> & {
+  clippingAncestors: string[];
+} {
+  const rail = [
+    ...document.querySelectorAll('[data-slot="sidebar-container"]'),
+  ].find((element) => element.getBoundingClientRect().width > 0);
+  if (!rail) return { rail: null, clippingAncestors: [] };
+  const style = getComputedStyle(rail);
+  const clippingAncestors: string[] = [];
+  for (let e = rail.parentElement; e; e = e.parentElement) {
+    const overflow = overflowOf(e);
+    if (overflow !== "visible/visible")
+      clippingAncestors.push(`${e.tagName.toLowerCase()} ${overflow}`);
+  }
+  return {
+    rail: {
+      box: box(rail)!,
+      track: box(rail.parentElement),
+      position: style.position,
+      top: style.top,
+    },
+    clippingAncestors,
+  };
+}
+
 export async function collectDisplayDiagnostics(): Promise<DisplayDiagnostics> {
   const root = document.documentElement;
   const rootStyle = getComputedStyle(root);
   const viewport = window.visualViewport;
+  const { rail, clippingAncestors } = railDetails();
   const nativeHeight = viewport
     ? (Object.getOwnPropertyDescriptor(
         Object.getPrototypeOf(viewport) as object,
@@ -129,6 +193,15 @@ export async function collectDisplayDiagnostics(): Promise<DisplayDiagnostics> {
     ),
     header: box(document.querySelector("header")),
     topEdge: box(document.getElementById("top-edge")),
+    viewportUnits: unitHeights(),
+    rail,
+    scrolling: {
+      html: overflowOf(root),
+      body: overflowOf(document.body),
+      bodyLocked: document.body.hasAttribute("data-scroll-locked"),
+      bodyStyle: document.body.getAttribute("style"),
+      clippingAncestors,
+    },
     serviceWorker,
   };
 }

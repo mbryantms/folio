@@ -26,6 +26,9 @@ it("shows this device's display details and copies them", async () => {
   expect(details.pinnedSafeTop).toBe("12px");
   expect(details.envInsets).toHaveLength(4);
   expect(details.safeVars).toHaveLength(4);
+  expect(details.viewportUnits).toHaveLength(3);
+  expect(details.rail).toBeNull();
+  expect(details.scrolling.bodyLocked).toBe(false);
   // Shown on the page too, for when the clipboard is unavailable.
   expect(screen.getByText(/"pinnedSafeTop": "12px"/)).toBeTruthy();
   document.documentElement.style.removeProperty("--safe-top");
