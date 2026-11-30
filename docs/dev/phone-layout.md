@@ -365,6 +365,15 @@ Two of its WebKit quirks are handled in shared code, so pages need nothing:
   `100lvh`, to make WebKit recompute. Not yet confirmed on the device;
   Settings → Theme → Copy display details carries the check log.
 
+- **The top bar and sidebar scroll away with the content** (opened
+  folded, then unfolded): the heights agree, but the layout viewport
+  stops following the scroll, and sticky / fixed elements pin to it. The
+  sign is `visualViewport.offsetTop` above zero with no keyboard and no
+  pinch zoom (651px at scroll 1775 in the capture), with WebKit's own
+  `visualViewport.height` reading 0. The same module checks for it on
+  visual-viewport scroll and applies the same rewrite. Not yet confirmed
+  on the device either; log entries carry `visual: [offsetTop, height]`.
+
 The cover screen keeps an 84px status column on the right
 (`env(safe-area-inset-right)`; the installed app's viewport is 466px wide
 with 382px usable) and a tap there goes to the system. Everything stops at

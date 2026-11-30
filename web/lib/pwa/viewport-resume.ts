@@ -18,7 +18,17 @@ import { isStandaloneDisplay } from "@/lib/pwa/display-mode";
  * WebKit work the viewport out again. Bounded: a few tries per return, so
  * a device where the two units differ for good is not nudged forever.
  *
- * Whether the rewrite cures it on the Duo is NOT verified; the log below
+ * A second state, same device (2026-11-30, opened folded then unfolded):
+ * the heights all agree, but the layout viewport stops following the
+ * scroll. Sticky and fixed elements pin to it, so the top bar and the
+ * sidebar slide away with the content; at scroll 1775 they sat where
+ * scroll 1124 would put them, and `visualViewport.offsetTop` read 651.
+ * WebKit's own `visualViewport.height` read 0 at the same time. In an
+ * installed app with no keyboard and no pinch zoom the offset is 0 and
+ * the height is positive, so either reading is this state, and it gets
+ * the same rewrite.
+ *
+ * Whether the rewrite cures either state on the Duo is NOT verified; the log below
  * (in Settings → Copy display details) records each check and try so the
  * next capture from the device says.
  */
@@ -30,6 +40,8 @@ export interface ViewportEvent {
   /** `100svh`, `100lvh`, `100dvh`. */
   units: [number, number, number];
   visible: boolean;
+  /** `visualViewport.offsetTop` and WebKit's own (unguarded) height. */
+  visual: [number, number | null];
 }
 
 const LOG_LIMIT = 40;
@@ -37,6 +49,10 @@ const MAX_TRIES_PER_RETURN = 3;
 const RETRY_MS = 400;
 /** Below this the two units agree (rounding, a hairline). */
 const SHRUNK_PX = 20;
+
+/** Below this the visual viewport sits on the layout viewport. */
+const DETACHED_PX = 20;
+const SCROLL_CHECK_MS = 150;
 
 const log: ViewportEvent[] = [];
 
@@ -58,6 +74,22 @@ export function unitHeights(): [number, number, number] {
   return heights;
 }
 
+/** What WebKit answers for the height, under `guardVisualViewportHeight`. */
+function nativeVisualHeight(viewport: VisualViewport): number | null {
+  const proto = Object.getPrototypeOf(viewport) as object | null;
+  const get = proto
+    ? Object.getOwnPropertyDescriptor(proto, "height")?.get
+    : undefined;
+  const height = get ? (get.call(viewport) as unknown) : viewport.height;
+  return typeof height === "number" ? height : null;
+}
+
+function visualState(): [number, number | null] {
+  const viewport = window.visualViewport;
+  if (!viewport) return [0, null];
+  return [Math.round(viewport.offsetTop), nativeVisualHeight(viewport)];
+}
+
 function record(why: string): ViewportEvent {
   const event: ViewportEvent = {
     t: Math.round(performance.now() / 100) / 10,
@@ -65,10 +97,22 @@ function record(why: string): ViewportEvent {
     inner: [window.innerWidth, window.innerHeight],
     units: unitHeights(),
     visible: document.visibilityState === "visible",
+    visual: visualState(),
   };
   log.push(event);
   if (log.length > LOG_LIMIT) log.shift();
   return event;
+}
+
+/** Installed app with nothing (keyboard, pinch zoom) that moves or
+ *  resizes the visual viewport by design. */
+function undisturbed(standalone: boolean): boolean {
+  if (!standalone) return false;
+  const viewport = window.visualViewport;
+  if (viewport && viewport.scale !== 1) return false;
+  return !document.activeElement?.matches(
+    "input, textarea, [contenteditable=true]",
+  );
 }
 
 /** The small viewport is shorter than the large one although nothing
@@ -77,14 +121,18 @@ export function viewportShrunk(
   units: [number, number, number],
   standalone: boolean,
 ): boolean {
-  if (!standalone) return false;
-  const viewport = window.visualViewport;
-  if (viewport && viewport.scale !== 1) return false;
-  if (
-    document.activeElement?.matches("input, textarea, [contenteditable=true]")
-  )
-    return false;
-  return units[1] - units[0] > SHRUNK_PX;
+  return undisturbed(standalone) && units[1] - units[0] > SHRUNK_PX;
+}
+
+/** The visual viewport has left the layout viewport behind, or WebKit no
+ *  longer knows its height, although nothing accounts for it. */
+export function viewportDetached(
+  visual: [number, number | null],
+  standalone: boolean,
+): boolean {
+  if (!undisturbed(standalone)) return false;
+  const [offsetTop, height] = visual;
+  return offsetTop > DETACHED_PX || (height !== null && !(height > 0));
 }
 
 /** Rewrite the viewport meta and put it back: the change is what makes
@@ -108,7 +156,12 @@ export function installViewportResume(): () => void {
   const check = (why: string) => {
     const event = record(why);
     if (!event.visible) return;
-    if (!viewportShrunk(event.units, isStandaloneDisplay())) return;
+    const standalone = isStandaloneDisplay();
+    if (
+      !viewportShrunk(event.units, standalone) &&
+      !viewportDetached(event.visual, standalone)
+    )
+      return;
     if (tries >= MAX_TRIES_PER_RETURN) return;
     tries++;
     nudge();
@@ -125,17 +178,38 @@ export function installViewportResume(): () => void {
     check("pageshow");
   };
   let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+  let width = window.innerWidth;
   const onResize = () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => check("resize"), 150);
+    resizeTimer = setTimeout(() => {
+      // Folding or unfolding is a new situation: allow tries again.
+      if (window.innerWidth !== width) tries = 0;
+      width = window.innerWidth;
+      check("resize");
+    }, 150);
   };
+  // The detached state only shows once the page is scrolled, long after
+  // the unfold that caused it. Healthy scrolls are not logged.
+  let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+  const onVisualScroll = () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => {
+      if (document.visibilityState !== "visible") return;
+      if (viewportDetached(visualState(), isStandaloneDisplay()))
+        check("scroll");
+    }, SCROLL_CHECK_MS);
+  };
+  const visual = window.visualViewport;
   check("start");
+  visual?.addEventListener("scroll", onVisualScroll);
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("pageshow", onPageShow);
   window.addEventListener("resize", onResize);
   return () => {
     clearTimeout(timer);
     clearTimeout(resizeTimer);
+    clearTimeout(scrollTimer);
+    visual?.removeEventListener("scroll", onVisualScroll);
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("pageshow", onPageShow);
     window.removeEventListener("resize", onResize);

@@ -95,3 +95,68 @@ it("does nothing in a browser tab, where toolbars shrink the viewport", () => {
   expect(set).not.toHaveBeenCalled();
   dispose();
 });
+
+/** A stand-in visual viewport: the prototype getter is WebKit's answer. */
+function stubVisualViewport(state: { offsetTop: number; height: number }) {
+  class FakeViewport extends EventTarget {
+    scale = 1;
+    get offsetTop() {
+      return state.offsetTop;
+    }
+    get height() {
+      return state.height;
+    }
+  }
+  const viewport = new FakeViewport();
+  vi.stubGlobal("visualViewport", viewport);
+  return viewport;
+}
+
+it("rewrites the viewport meta when the bars stop following the scroll", () => {
+  // The Duo, opened folded then unfolded (2026-11-30): heights agree, but
+  // at scroll 1775 the visual viewport sat 651px below the layout one.
+  const state = { offsetTop: 0, height: 669 };
+  const viewport = stubVisualViewport(state);
+  const dispose = installViewportResume();
+  const set = vi.spyOn(meta, "content", "set");
+  viewport.dispatchEvent(new Event("scroll"));
+  vi.advanceTimersByTime(200);
+  expect(set).not.toHaveBeenCalled();
+  expect(viewportLog().some((e) => e.why === "scroll")).toBe(false);
+
+  state.offsetTop = 651;
+  viewport.dispatchEvent(new Event("scroll"));
+  vi.advanceTimersByTime(200);
+  expect(set).toHaveBeenCalled();
+  const seen = viewportLog().find((e) => e.why === "scroll")!;
+  expect(seen.visual).toEqual([651, 669]);
+  state.offsetTop = 0;
+  vi.advanceTimersByTime(2000);
+  expect(meta.content).toBe(CONTENT);
+  dispose();
+});
+
+it("rewrites the viewport meta when WebKit has lost the visual height", () => {
+  const state = { offsetTop: 0, height: 0 };
+  stubVisualViewport(state);
+  const set = vi.spyOn(meta, "content", "set");
+  const dispose = installViewportResume();
+  expect(set).toHaveBeenCalledTimes(1);
+  expect(viewportLog().at(-1)!.why).toBe("nudge 1");
+  dispose();
+});
+
+it("leaves the offset alone while a field has the keyboard up", () => {
+  const state = { offsetTop: 300, height: 380 };
+  const viewport = stubVisualViewport(state);
+  const input = document.createElement("input");
+  document.body.appendChild(input);
+  input.focus();
+  const set = vi.spyOn(meta, "content", "set");
+  const dispose = installViewportResume();
+  viewport.dispatchEvent(new Event("scroll"));
+  vi.advanceTimersByTime(2000);
+  expect(set).not.toHaveBeenCalled();
+  input.remove();
+  dispose();
+});
