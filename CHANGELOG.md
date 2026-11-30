@@ -13,6 +13,14 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.95.3](https://github.com/mbryantms/folio/compare/v0.95.2...v0.95.3) (2026-11-30)
+
+
+### Fixed
+
+* **metadata:** follow Metron's own rate-limit counters, and count retries ([#1860](https://github.com/mbryantms/folio/issues/1860)) ([6a639f7](https://github.com/mbryantms/folio/commit/6a639f76bc6a62f2aa87d45482100183ac28c2af))
+* **pwa:** ask WebKit for the viewport again when the app returns short ([#1859](https://github.com/mbryantms/folio/issues/1859)) ([5294c77](https://github.com/mbryantms/folio/commit/5294c77f9d39e6e1135868fb264d5c8941063bd2))
+
 ## [0.95.2](https://github.com/mbryantms/folio/compare/v0.95.1...v0.95.2) (2026-11-30)
 
 
