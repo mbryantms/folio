@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { reloadPage } from "@/lib/pwa/reload";
+import { installViewportResume } from "@/lib/pwa/viewport-resume";
 
 /** An offer nobody answered comes back at most this often when the app
  *  returns to the foreground. */
@@ -68,6 +69,10 @@ export function ServiceWorkerUpdater() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   /** The reload the dialog confirms; set by the effect below. */
   const acceptRef = useRef<(() => void) | null>(null);
+  // Not a service-worker concern: it rides in this component because it
+  // is the root layout's one deferred chunk, so the check costs the
+  // pages' first load (and the reader's bundle budget) nothing.
+  useEffect(() => installViewportResume(), []);
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
     let disposed = false;

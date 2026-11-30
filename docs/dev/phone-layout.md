@@ -356,6 +356,15 @@ Two of its WebKit quirks are handled in shared code, so pages need nothing:
   (`patches/`, explained in `pnpm-workspace.yaml`) leaves moves within
   10px alone; `tests/dom/scroll-lock-tap-slop.test.tsx` pins it.
 
+- **The viewport comes back short after a switch to another app**
+  (unfolded, landscape): a fresh launch is right, but on return the page
+  is laid out in 587px while `100lvh` is 669px, and the 82px shows as a
+  blank band above the app. The layout cannot close it (every value the
+  page reads is consistent), so `lib/pwa/viewport-resume.ts` rewrites the
+  viewport meta when an installed app returns with `100svh` shorter than
+  `100lvh`, to make WebKit recompute. Not yet confirmed on the device;
+  Settings → Theme → Copy display details carries the check log.
+
 The cover screen keeps an 84px status column on the right
 (`env(safe-area-inset-right)`; the installed app's viewport is 466px wide
 with 382px usable) and a tap there goes to the system. Everything stops at

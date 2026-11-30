@@ -5,6 +5,12 @@
  * poses) come down to which of these numbers went stale, and they can
  * only be read on the device itself. Holds no account data.
  */
+import {
+  unitHeights,
+  viewportLog,
+  type ViewportEvent,
+} from "@/lib/pwa/viewport-resume";
+
 export interface DisplayDiagnostics {
   at: string;
   path: string;
@@ -57,6 +63,8 @@ export interface DisplayDiagnostics {
     bodyStyle: string | null;
     clippingAncestors: string[];
   };
+  /** Viewport checks since the page loaded (`lib/pwa/viewport-resume`). */
+  viewportLog: ViewportEvent[];
   serviceWorker: {
     controller: string | null;
     active: string | null;
@@ -85,19 +93,6 @@ function box(element: Element | null): [number, number] | null {
   if (!element) return null;
   const rect = element.getBoundingClientRect();
   return [Math.round(rect.top), Math.round(rect.height)];
-}
-
-function unitHeights(): [number, number, number] {
-  const probe = document.createElement("div");
-  probe.style.cssText =
-    "position:fixed;visibility:hidden;pointer-events:none;width:0";
-  document.body.appendChild(probe);
-  const heights = ["100svh", "100lvh", "100dvh"].map((height) => {
-    probe.style.height = height;
-    return Math.round(probe.getBoundingClientRect().height);
-  }) as [number, number, number];
-  probe.remove();
-  return heights;
 }
 
 function overflowOf(element: Element): string {
@@ -202,6 +197,7 @@ export async function collectDisplayDiagnostics(): Promise<DisplayDiagnostics> {
       bodyStyle: document.body.getAttribute("style"),
       clippingAncestors,
     },
+    viewportLog: viewportLog(),
     serviceWorker,
   };
 }
