@@ -198,6 +198,46 @@ describe("<MetadataPreviewPane>", () => {
     expect(html).toContain("Nothing would change");
   });
 
+  it("keeps its own capped scroller by default and pins Apply in a parent scroller", () => {
+    const props = {
+      data: baseDiff({
+        rows: [
+          {
+            field: "title",
+            label: "Title",
+            current_value: null,
+            proposed_value: "Saga",
+            decision: "would_fill",
+            current_set_by: null,
+            current_set_at: null,
+          },
+        ],
+        changes_count: 1,
+      }),
+      isLoading: false,
+      errorMessage: null,
+      selectedFields: new Set<string>(["title"]),
+      overrideExternalIdSources: new Set<string>(),
+      onChangeSelected: () => undefined,
+      onChangeOverrideSources: () => undefined,
+      onBack: () => undefined,
+      onApply: () => undefined,
+      isApplying: false,
+      canOverride: true,
+    };
+    const own = renderToStaticMarkup(createElement(MetadataPreviewPane, props));
+    expect(own).toContain("max-h-[55vh] overflow-y-auto");
+    expect(own).not.toContain("sticky -bottom-6");
+
+    const parent = renderToStaticMarkup(
+      createElement(MetadataPreviewPane, { ...props, scrollRegion: "parent" }),
+    );
+    // One scroller (the dialog's): no inner cap, Apply row pinned.
+    expect(parent).not.toContain("overflow-y-auto");
+    expect(parent).toMatch(/class="[^"]*bg-popover sticky -bottom-6[^"]*"/);
+    expect(parent).toContain("Apply 1 change");
+  });
+
   it("renders the external-ID conflict section with Keep mine / Use theirs", () => {
     const diff = baseDiff({
       external_id_conflicts: [

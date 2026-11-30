@@ -20,6 +20,7 @@ import { ArrowLeft, Loader2, X } from "lucide-react";
 import { ProviderCoverImage } from "@/components/library/ProviderCoverImage";
 import { Button } from "@/components/ui/button";
 import type { CompositeDiffResp } from "@/lib/api/types";
+import { cn } from "@/lib/utils";
 
 const KEEP_MINE = "__keep__";
 
@@ -63,6 +64,7 @@ export function MetadataCompareView({
   onApply,
   isApplying,
   canApply = true,
+  scrollRegion = "own",
 }: {
   data: CompositeDiffResp | undefined;
   isLoading: boolean;
@@ -76,6 +78,11 @@ export function MetadataCompareView({
   /** `false` renders the merge read-only for readers: no Apply button
    *  (the composite apply is admin-only, audit 2026-11 E16). */
   canApply?: boolean;
+  /** `"own"` (default): the table scrolls inside a capped box. `"parent"`:
+   *  the pane sits in a dialog region that already scrolls (the Refresh
+   *  wizard), so the table grows in that one scroller and the Apply row
+   *  is pinned to its bottom edge instead of a second scrollbar. */
+  scrollRegion?: "own" | "parent";
 }) {
   if (isLoading) {
     return (
@@ -172,7 +179,16 @@ export function MetadataCompareView({
           No candidates selected — go back and pick at least one to merge.
         </p>
       ) : (
-        <div className="border-border max-h-[52vh] overflow-y-auto rounded-md border">
+        <div
+          className={cn(
+            "border-border rounded-md border",
+            // In the wizard the table grows in the dialog's scroller so its
+            // sticky header pins there; phones still scroll it sideways.
+            scrollRegion === "own"
+              ? "max-h-[52vh] overflow-y-auto"
+              : "max-sm:overflow-x-auto",
+          )}
+        >
           {/* Sticky column header. */}
           <div
             className="bg-muted/60 border-border text-muted-foreground sticky top-0 z-10 grid items-end gap-x-2 border-b px-2 py-1.5 text-[11px] font-medium backdrop-blur"
@@ -292,7 +308,16 @@ export function MetadataCompareView({
         </div>
       )}
 
-      <div className="flex items-center justify-end gap-2">
+      <div
+        className={cn(
+          "flex items-center justify-end gap-2",
+          scrollRegion === "parent" &&
+            // Pinned into the scroller's bottom padding (dialog p-6 on
+            // phones, the wizard body's pb-1 above sm) so rows never
+            // show through underneath it.
+            "border-border/60 bg-popover sticky -bottom-6 z-10 -mx-1 border-t px-1 pt-2 pb-6 sm:-bottom-1 sm:pb-2",
+        )}
+      >
         {canApply ? (
           <Button
             onClick={onApply}

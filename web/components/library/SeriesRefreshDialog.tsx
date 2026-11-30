@@ -385,10 +385,12 @@ export function SeriesRefreshFlow({
       </ol>
 
       {/* The one scroll region (≥ sm; the phone sheet scrolls as a whole).
-          Padding keeps focus rings inside it from being clipped. */}
+          Padding keeps focus rings inside it from being clipped; x is
+          hidden because an edge switch's invisible tap area (::after,
+          12px past the box) would otherwise add a horizontal scrollbar. */}
       <section
         aria-labelledby="series-refresh-step-heading"
-        className="-mx-1 min-h-0 flex-1 space-y-3 px-1 pb-1 sm:overflow-y-auto"
+        className="-mx-1 min-h-0 flex-1 space-y-3 px-1 pb-1 sm:overflow-x-hidden sm:overflow-y-auto"
       >
         <h3
           id="series-refresh-step-heading"

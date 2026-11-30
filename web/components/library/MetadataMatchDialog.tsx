@@ -13,8 +13,8 @@
  * The dialog never auto-writes — every apply is an explicit click.
  * Mode defaults to `fill_missing` (the safer choice); `replace_all`
  * is a deliberate opt-in. `override_user_edits` is admin-only and
- * surfaced as a subtle secondary toggle to keep accidental clobbers
- * rare.
+ * surfaced as a muted toggle that appears only when the open diff has
+ * user-edited fields, to keep accidental clobbers rare.
  */
 
 import { Loader2, RefreshCw } from "lucide-react";
@@ -22,6 +22,7 @@ import * as React from "react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { OverrideUserEditsToggle } from "@/components/library/OverrideUserEditsToggle";
 import {
   Dialog,
   DialogContent,
@@ -665,7 +666,7 @@ export function MetadataMatchForm({
         </div>
       )}
 
-      <div className="flex items-center justify-between gap-3 pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-2">
         <div className="flex items-center gap-2">
           <Label htmlFor="mmd-mode" className="text-sm font-medium">
             Mode
@@ -676,17 +677,20 @@ export function MetadataMatchForm({
             onValueChange={(v) => setMode(v as ApplyMode)}
             className="flex gap-3"
           >
-            <Label className="flex cursor-pointer items-center gap-1.5 text-sm">
+            <Label className="flex cursor-pointer items-center gap-1.5 text-sm whitespace-nowrap">
               <RadioGroupItem value="fill_missing" /> Fill missing
             </Label>
-            <Label className="flex cursor-pointer items-center gap-1.5 text-sm">
+            <Label className="flex cursor-pointer items-center gap-1.5 text-sm whitespace-nowrap">
               <RadioGroupItem value="replace_all" /> Replace all
             </Label>
           </RadioGroup>
         </div>
         {isAdmin && (
           <div className="flex items-center gap-2 text-sm">
-            <Label htmlFor="mmd-cover" className="cursor-pointer">
+            <Label
+              htmlFor="mmd-cover"
+              className="cursor-pointer whitespace-nowrap"
+            >
               Apply cover
             </Label>
             <Switch
@@ -698,43 +702,14 @@ export function MetadataMatchForm({
         )}
       </div>
 
-      {isAdmin && (
-        // Scope feedback for the destructive toggle (audit UX-15): inert
-        // until a candidate diff is open, then annotated with how many
-        // user-edited fields the override would actually unlock.
-        <div className="text-muted-foreground flex items-center gap-2 pb-2 text-xs">
-          <Switch
-            id="mmd-override"
-            checked={overrideUserEdits}
-            onCheckedChange={setOverrideUserEdits}
-            disabled={previewOrdinal == null}
-          />
-          <Label
-            htmlFor="mmd-override"
-            className={previewOrdinal == null ? "opacity-60" : "cursor-pointer"}
-          >
-            Override user-edited fields (audited as{" "}
-            <code>metadata_apply_force</code>)
-            {previewOrdinal == null ? (
-              <> — preview a candidate to see which fields this affects</>
-            ) : diffQuery.data ? (
-              (() => {
-                const blocked = diffQuery.data.rows.filter(
-                  (r) => r.decision === "blocked_by_user",
-                ).length;
-                return blocked > 0 ? (
-                  <>
-                    {" "}
-                    — affects {blocked} user-edited field
-                    {blocked === 1 ? "" : "s"}
-                  </>
-                ) : (
-                  <> — no user-edited fields in this diff</>
-                );
-              })()
-            ) : null}
-          </Label>
-        </div>
+      {isAdmin && previewOrdinal != null && (
+        // Shown only when the open diff has user-edited fields (or the
+        // override is already on) — see OverrideUserEditsToggle.
+        <OverrideUserEditsToggle
+          rows={diffQuery.data?.rows}
+          checked={overrideUserEdits}
+          onCheckedChange={setOverrideUserEdits}
+        />
       )}
 
       {previewOrdinal != null ? (
@@ -758,6 +733,7 @@ export function MetadataMatchForm({
           canOverride={isAdmin}
           canApply={isAdmin}
           onRevertPin={onRevertPin}
+          scrollRegion={embedded ? "parent" : "own"}
         />
       ) : compareMode ? (
         <MetadataCompareView
@@ -777,6 +753,7 @@ export function MetadataMatchForm({
           onApply={onConfirmCompositeApply}
           isApplying={compositeApply.isPending}
           canApply={isAdmin}
+          scrollRegion={embedded ? "parent" : "own"}
         />
       ) : (
         <div className={embedded ? "" : "max-h-[50vh] overflow-y-auto pr-1"}>

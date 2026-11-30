@@ -61,6 +61,11 @@ export type MetadataPreviewPaneProps = {
    *  series-scope dialog leaves this `undefined` (series-scope pin
    *  revert isn't surfaced in M5.3). */
   onRevertPin?: (field: string) => Promise<void>;
+  /** `"own"` (default): the list scrolls inside a capped box. `"parent"`:
+   *  the pane sits in a dialog region that already scrolls (the Refresh
+   *  wizard), so the list grows in that one scroller and the Apply row
+   *  is pinned to its bottom edge instead of a second scrollbar. */
+  scrollRegion?: "own" | "parent";
 };
 
 /** Decision strings that map to actionable writes. Anything else
@@ -182,6 +187,7 @@ export function MetadataPreviewPane({
   canOverride,
   canApply = true,
   onRevertPin,
+  scrollRegion = "own",
 }: MetadataPreviewPaneProps) {
   // Per-row reverting state so the Revert-pin button can disable
   // itself while the mutation is in flight. Tracks the field key
@@ -270,7 +276,11 @@ export function MetadataPreviewPane({
           </div>
         </div>
 
-        <div className="max-h-[55vh] overflow-y-auto pr-3">
+        <div
+          className={
+            scrollRegion === "own" ? "max-h-[55vh] overflow-y-auto pr-3" : ""
+          }
+        >
           <div className="space-y-4 pr-1">
             {/* Scalar field rows */}
             <ul className="divide-border/40 divide-y">
@@ -454,7 +464,16 @@ export function MetadataPreviewPane({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2">
+        <div
+          className={cn(
+            "flex items-center justify-end gap-2",
+            scrollRegion === "parent" &&
+              // Pinned into the scroller's bottom padding (dialog p-6 on
+              // phones, the wizard body's pb-1 above sm) so rows never
+              // show through underneath it.
+              "border-border/60 bg-popover sticky -bottom-6 z-10 -mx-1 border-t px-1 pt-2 pb-6 sm:-bottom-1 sm:pb-2",
+          )}
+        >
           {!canApply && (
             <p className="text-muted-foreground mr-auto text-xs">
               Only an admin can apply metadata.

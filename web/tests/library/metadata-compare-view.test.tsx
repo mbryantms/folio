@@ -129,6 +129,33 @@ describe("<MetadataCompareView>", () => {
     expect(html).toContain("From series coverage");
   });
 
+  it("drops its own scroller and pins Apply in a parent scroller", () => {
+    const props = {
+      data: diff,
+      isLoading: false,
+      errorMessage: null,
+      fieldSources: defaultFieldSources(diff),
+      onRemoveColumn: noop,
+      onChangeFieldSource: noop,
+      onApply: noop,
+      onBack: noop,
+      isApplying: false,
+    };
+    const own = renderToStaticMarkup(createElement(MetadataCompareView, props));
+    expect(own).toContain("max-h-[52vh] overflow-y-auto");
+    expect(own).not.toContain("sticky -bottom-6");
+
+    const parent = renderToStaticMarkup(
+      createElement(MetadataCompareView, {
+        ...props,
+        scrollRegion: "parent" as const,
+      }),
+    );
+    expect(parent).not.toContain("max-h-[52vh]");
+    expect(parent).not.toContain("overflow-y-auto");
+    expect(parent).toMatch(/class="[^"]*bg-popover sticky -bottom-6[^"]*"/);
+  });
+
   it("renders the merge read-only for a reader (E16: composite apply is admin-only)", () => {
     const html = renderToStaticMarkup(
       createElement(MetadataCompareView, {
