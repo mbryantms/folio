@@ -665,7 +665,7 @@ describe("<MetadataMatchForm>", () => {
     expect(html).not.toContain("Searched as");
   });
 
-  it("surfaces the admin-only override toggle", () => {
+  it("hides the override toggle until a candidate diff is open", () => {
     candidatesState = {
       data: {
         status: "completed",
@@ -685,7 +685,8 @@ describe("<MetadataMatchForm>", () => {
         open: true,
       }),
     );
-    expect(html).toContain("Override user-edited fields");
-    expect(html).toContain("metadata_apply_force");
+    expect(html).not.toContain("user-edited");
+    expect(html).not.toContain("mmd-override");
+    expect(html).not.toContain("metadata_apply_force");
   });
 });
