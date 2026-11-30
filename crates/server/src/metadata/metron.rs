@@ -365,19 +365,19 @@ impl MetronClient {
             }
             req
         };
-        let resp = match http::send_with_retry(build, &opts, &|s| s.to_owned()).await {
-            Ok(resp) => resp,
-            Err(e) => {
-                budget::record_error(&self.inner.redis, Source::Metron, &e.to_string()).await;
-                return Err(e);
-            }
-        };
-        budget::store(
-            &self.inner.redis,
-            Source::Metron,
-            budget::parse_metron_headers(&resp.headers),
-        )
-        .await;
+        let resp =
+            match http::send_with_retry(build, &opts, &|s| s.to_owned(), || self.reserve_slot())
+                .await
+            {
+                Ok(resp) => resp,
+                Err(e) => {
+                    budget::record_error(&self.inner.redis, Source::Metron, &e.to_string()).await;
+                    return Err(e);
+                }
+            };
+        let windows = budget::parse_metron_headers(&resp.headers);
+        self.sync_buckets(&windows).await;
+        budget::store(&self.inner.redis, Source::Metron, windows.clone()).await;
         let status = resp.status;
         let not_modified = status == reqwest::StatusCode::NOT_MODIFIED && validators.is_some();
         if status.is_success() || not_modified {
@@ -388,27 +388,69 @@ impl MetronClient {
             401 | 403 => ProviderError::Unauthorized(resp.snippet(256)),
             404 => ProviderError::NotFound(resp.snippet(256)),
             429 => ProviderError::QuotaExceeded {
-                retry_after_secs: http::retry_after_secs(
-                    &resp.headers,
-                    http::DEFAULT_RETRY_AFTER_SECS,
-                ),
+                retry_after_secs: self.drain_after_429(&resp.headers, &windows).await,
             },
             _ => ProviderError::Upstream(format!("HTTP {status}: {}", resp.snippet(256))),
         };
-        if let ProviderError::QuotaExceeded { retry_after_secs } = err {
-            // Metron's throttle answered before our bucket did: drain the
-            // window its `Retry-After` points at (a minute-scale wait is
-            // the burst throttle, anything longer the daily one).
-            let bucket = if retry_after_secs <= rate_limit::METRON_MIN.window.as_secs() {
-                rate_limit::METRON_MIN
-            } else {
-                rate_limit::METRON_DAY
-            };
-            let mut redis = self.inner.redis.clone();
-            rate_limit::exhaust(&mut redis, &bucket, retry_after_secs).await;
-        }
         budget::record_error(&self.inner.redis, Source::Metron, &err.to_string()).await;
         Err(err)
+    }
+
+    /// Metron reports its own counters on every response; make the local
+    /// buckets agree, so a window that resets later than ours, or an
+    /// account another client also uses, cannot lead to a request Metron
+    /// will refuse.
+    async fn sync_buckets(&self, windows: &[budget::RequestBudget]) {
+        let now = chrono::Utc::now();
+        let mut redis = self.inner.redis.clone();
+        for w in windows {
+            let bucket = match w.window {
+                budget::BudgetWindow::Minute => &self.inner.min_bucket,
+                budget::BudgetWindow::Day => &self.inner.day_bucket,
+                _ => continue,
+            };
+            let reset_in = (w.reset_at - now).num_seconds().max(0) as u64;
+            rate_limit::sync(&mut redis, bucket, w.remaining, reset_in).await;
+        }
+    }
+
+    /// Metron answered 429. Close the bucket it exhausted until the later
+    /// of its `Retry-After` and that window's reported reset, and return
+    /// that wait: nothing is sent to Metron again before then. With no
+    /// usable headers the wait is the default and the window is guessed
+    /// from its length (a minute-scale wait is the burst throttle).
+    async fn drain_after_429(
+        &self,
+        headers: &reqwest::header::HeaderMap,
+        windows: &[budget::RequestBudget],
+    ) -> u64 {
+        let retry_after = http::retry_after_secs(headers, http::DEFAULT_RETRY_AFTER_SECS);
+        let now = chrono::Utc::now();
+        let mut redis = self.inner.redis.clone();
+        let mut wait = retry_after;
+        let mut drained = false;
+        for w in windows.iter().filter(|w| w.remaining == 0) {
+            let bucket = match w.window {
+                budget::BudgetWindow::Minute => &self.inner.min_bucket,
+                budget::BudgetWindow::Day => &self.inner.day_bucket,
+                _ => continue,
+            };
+            let reset_in = (w.reset_at - now).num_seconds().max(0) as u64;
+            let secs = retry_after.max(reset_in) + rate_limit::RESET_PAD_SECS;
+            rate_limit::exhaust(&mut redis, bucket, secs).await;
+            wait = wait.max(secs);
+            drained = true;
+        }
+        if !drained {
+            let bucket = if retry_after <= self.inner.min_bucket.window.as_secs() {
+                &self.inner.min_bucket
+            } else {
+                &self.inner.day_bucket
+            };
+            wait = retry_after + rate_limit::RESET_PAD_SECS;
+            rate_limit::exhaust(&mut redis, bucket, wait).await;
+        }
+        wait
     }
 
     async fn request<T: serde::de::DeserializeOwned>(

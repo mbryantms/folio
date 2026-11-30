@@ -299,6 +299,51 @@ pub async fn exhaust(redis: &mut ConnectionManager, bucket: &BucketDef, retry_af
     }
 }
 
+// The provider told us where its own counter stands (Metron's
+// `X-RateLimit-*-Remaining` / `-Reset` on every response). Its count is
+// the truth: other clients can share the account, and its window does
+// not start when ours does. Take the lower of the two counts and let
+// the key expire when the provider's window resets, so the local bucket
+// never refills before the provider's does.
+const SYNC_SCRIPT: &str = r#"
+local key = KEYS[1]
+local remaining = tonumber(ARGV[1])
+local ttl = tonumber(ARGV[2])
+if ttl < 1 then ttl = 1 end
+local current = redis.call('GET', key)
+if current ~= false and tonumber(current) < remaining then
+  remaining = tonumber(current)
+end
+redis.call('SET', key, remaining, 'EX', ttl)
+return remaining
+"#;
+
+/// Padding on a provider-reported reset so a request never lands in the
+/// last instant of the provider's old window.
+pub const RESET_PAD_SECS: u64 = 1;
+
+/// Bring `bucket` in line with the provider's own counter: `remaining`
+/// requests left until its window resets `reset_in_secs` from now. Only
+/// ever lowers the local count (requests still in flight are already
+/// counted here and not yet there). Best-effort: a Redis error is
+/// logged, and the next response syncs again.
+pub async fn sync(
+    redis: &mut ConnectionManager,
+    bucket: &BucketDef,
+    remaining: u32,
+    reset_in_secs: u64,
+) {
+    let res: Result<i64, redis::RedisError> = redis::Script::new(SYNC_SCRIPT)
+        .key(redis_key(bucket.key))
+        .arg(i64::from(remaining))
+        .arg((reset_in_secs + RESET_PAD_SECS) as i64)
+        .invoke_async(redis)
+        .await;
+    if let Err(e) = res {
+        tracing::warn!(bucket = bucket.key, error = %e, "rate limit: sync failed");
+    }
+}
+
 /// Forget `bucket`'s current window, as if it had expired: the next
 /// reservation starts a fresh one at full capacity. For tests that
 /// simulate a provider's window passing, and for an operator reset.

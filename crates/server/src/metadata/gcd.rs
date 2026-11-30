@@ -372,13 +372,16 @@ impl GcdClient {
                 .header(AUTHORIZATION, &self.inner.auth_header)
                 .header(ACCEPT, "application/json")
         };
-        let resp = match http::send_with_retry(build, &opts, &|s| s.to_owned()).await {
-            Ok(resp) => resp,
-            Err(e) => {
-                budget::record_error(&self.inner.redis, Source::Gcd, &e.to_string()).await;
-                return Err(e);
-            }
-        };
+        let resp =
+            match http::send_with_retry(build, &opts, &|s| s.to_owned(), || self.reserve_slot())
+                .await
+            {
+                Ok(resp) => resp,
+                Err(e) => {
+                    budget::record_error(&self.inner.redis, Source::Gcd, &e.to_string()).await;
+                    return Err(e);
+                }
+            };
         let status = resp.status;
         if status.is_success() {
             return match serde_json::from_slice::<Value>(&resp.body) {

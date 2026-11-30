@@ -78,7 +78,7 @@ async fn transient_503_then_200_succeeds() {
         policy: fast_policy(),
         ..Default::default()
     };
-    let resp = http::send_with_retry(|| client.get(&url), &opts, &no_redact)
+    let resp = http::send_with_retry(|| client.get(&url), &opts, &no_redact, || async { Ok(()) })
         .await
         .expect("third attempt succeeds");
     assert_eq!(resp.status, 200);
@@ -100,7 +100,7 @@ async fn server_errors_exhaust_to_upstream_after_four_attempts() {
         policy: fast_policy(),
         ..Default::default()
     };
-    let err = http::send_with_retry(|| client.get(&url), &opts, &no_redact)
+    let err = http::send_with_retry(|| client.get(&url), &opts, &no_redact, || async { Ok(()) })
         .await
         .expect_err("500 x4 fails");
     match err {
@@ -133,7 +133,7 @@ async fn client_errors_are_not_retried() {
     };
     // 4xx comes back as Ok — the caller classifies it — and the mock's
     // `.expect(1)` proves no retry fired.
-    let resp = http::send_with_retry(|| client.get(&url), &opts, &no_redact)
+    let resp = http::send_with_retry(|| client.get(&url), &opts, &no_redact, || async { Ok(()) })
         .await
         .expect("4xx is a response, not a failure");
     assert_eq!(resp.status, 404);
@@ -162,7 +162,7 @@ async fn retry_is_skipped_when_backoff_would_pass_deadline() {
         ..Default::default()
     };
     let started = Instant::now();
-    let err = http::send_with_retry(|| client.get(&url), &opts, &no_redact)
+    let err = http::send_with_retry(|| client.get(&url), &opts, &no_redact, || async { Ok(()) })
         .await
         .expect_err("deadline stops the retry");
     assert!(matches!(err, ProviderError::Upstream(_)), "{err:?}");
@@ -188,7 +188,7 @@ async fn oversized_body_is_rejected_without_retry() {
         max_body_bytes: 16,
         ..Default::default()
     };
-    let err = http::send_with_retry(|| client.get(&url), &opts, &no_redact)
+    let err = http::send_with_retry(|| client.get(&url), &opts, &no_redact, || async { Ok(()) })
         .await
         .expect_err("body over cap");
     assert!(matches!(err, ProviderError::InvalidResponse(_)), "{err:?}");
@@ -215,8 +215,9 @@ async fn metron_429_honours_retry_after_seconds() {
     assert!(
         matches!(
             err,
+            // `Retry-After` plus the one-second pad (`RESET_PAD_SECS`).
             ProviderError::QuotaExceeded {
-                retry_after_secs: 7
+                retry_after_secs: 8
             }
         ),
         "{err:?}"
@@ -287,4 +288,36 @@ async fn metron_404_is_not_retried() {
     let client = MetronClient::with_base_url("u", "p", mock.uri(), app.state().jobs.redis.clone());
     let err = metron_search(&client).await.expect_err("404");
     assert!(matches!(err, ProviderError::NotFound(_)), "{err:?}");
+}
+
+/// The gate is the caller's rate-limit reservation: when it refuses, no
+/// retry is sent and the original failure comes back.
+#[tokio::test]
+async fn a_refused_gate_stops_the_retries() {
+    let mock = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(503).set_body_string("busy"))
+        .expect(1)
+        .mount(&mock)
+        .await;
+
+    let client = reqwest::Client::new();
+    let url = format!("{}/thing", mock.uri());
+    let opts = RequestOpts {
+        policy: fast_policy(),
+        ..Default::default()
+    };
+    let err = http::send_with_retry(
+        || client.get(&url),
+        &opts,
+        &no_redact,
+        || async {
+            Err(ProviderError::QuotaExceeded {
+                retry_after_secs: 30,
+            })
+        },
+    )
+    .await
+    .expect_err("503 with no slot for a retry");
+    assert!(matches!(err, ProviderError::Upstream(_)), "{err:?}");
 }

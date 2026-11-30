@@ -105,6 +105,15 @@ user click → [METADATA_FETCH governor: per-IP] → enqueue job
   bucket for the response's `Retry-After`, so other workers park on
   the local bucket instead of each spending a request to learn the
   same thing.
+- **Metron's counters correct the local ones.** Every Metron response
+  carries `X-RateLimit-{Burst,Sustained}-{Remaining,Reset}`;
+  `rate_limit::sync` lowers the matching local bucket to the reported
+  count and makes it expire at the reported reset (+1 s). The local
+  count alone ran ahead of Metron's: its window starts at a different
+  moment, retries were not counted, and another tool can share the
+  account. That drift is what produced the 429s Metron warned about
+  (2026-11-29). After a 429 the exhausted bucket stays closed until the
+  later of `Retry-After` and that window's reset.
 
 Workers reserve N tokens before each HTTP call. Token-bucket deny
 requeues the job with `backoff = quota_resets_at - now + jitter`.
@@ -125,8 +134,10 @@ Both clients send through
 | Auth (GCD) | `GcdCredentials::from_config`: HTTP Basic from `metadata.gcd.username` + `metadata.gcd.password` (both required — the anonymous tier is 30 req/h). |
 | Budget (GCD) | No budget headers upstream; the bar is the local `gcd:day` bucket (2,000/day = the upstream user throttle). 429 carries DRF's `Retry-After`. |
 
-The bucket reservation happens **once**, before the retry loop —
-retried requests count against the same upstream window either way.
+Every attempt takes a slot: the caller reserves before the first, and
+`send_with_retry`'s `gate` reserves again before each retry (a retry is
+a request the provider counts). With no slot left the loop stops and
+returns the failure it was about to retry.
 
 ### Cache tables
 

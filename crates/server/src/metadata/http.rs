@@ -188,13 +188,24 @@ impl Retryable {
 /// Returns `Ok` for **every** non-5xx status — including 4xx — so the
 /// caller owns the classification; the only errors this function
 /// produces are exhausted retries and an over-cap body.
-pub async fn send_with_retry<F>(
+///
+/// `gate` runs before every **retry** and is the caller's rate-limit
+/// reservation (the first attempt is reserved by the caller before it
+/// gets here). A retry is a real request the provider counts, so it
+/// takes a slot like any other; when the gate refuses, the loop stops
+/// and returns the failure it was about to retry. Before this, up to
+/// three retries rode on one reservation and the local count ran behind
+/// the provider's.
+pub async fn send_with_retry<F, G, Fut>(
     build: F,
     opts: &RequestOpts,
     redact: &(dyn Fn(&str) -> String + Sync),
+    gate: G,
 ) -> ProviderResult<Response>
 where
     F: Fn() -> reqwest::RequestBuilder,
+    G: Fn() -> Fut,
+    Fut: Future<Output = ProviderResult<()>>,
 {
     let mut attempt: u32 = 0;
     loop {
@@ -254,6 +265,14 @@ where
             "provider http: transient failure; backing off"
         );
         tokio::time::sleep(delay).await;
+        if let Err(denied) = gate().await {
+            tracing::debug!(
+                attempt,
+                error = %denied,
+                "provider http: no rate-limit slot for a retry; giving up"
+            );
+            return Err(why.into_error());
+        }
         attempt += 1;
     }
 }

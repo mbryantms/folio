@@ -706,3 +706,163 @@ async fn list_series_issues_carries_ids_and_cover_dates() {
     assert!(!capped.complete);
     assert_eq!(capped.issues.len(), 2);
 }
+
+// ────────────────────── provider-reported limits ──────────────────────
+
+fn limit_headers(
+    template: ResponseTemplate,
+    burst_remaining: u32,
+    burst_reset_in: i64,
+    day_remaining: u32,
+    day_reset_in: i64,
+) -> ResponseTemplate {
+    let now = chrono::Utc::now().timestamp();
+    template
+        .insert_header("X-RateLimit-Burst-Limit", "20")
+        .insert_header("X-RateLimit-Burst-Remaining", burst_remaining.to_string())
+        .insert_header(
+            "X-RateLimit-Burst-Reset",
+            (now + burst_reset_in).to_string(),
+        )
+        .insert_header("X-RateLimit-Sustained-Limit", "5000")
+        .insert_header("X-RateLimit-Sustained-Remaining", day_remaining.to_string())
+        .insert_header(
+            "X-RateLimit-Sustained-Reset",
+            (now + day_reset_in).to_string(),
+        )
+}
+
+fn any_series_query() -> SeriesQuery {
+    SeriesQuery {
+        name: "x".into(),
+        year: None,
+        publisher: None,
+        limit: 1,
+    }
+}
+
+/// Metron's own counters are the truth: another client can share the
+/// account, and its window does not start when the local one does. A
+/// response that says "2 left this minute" must leave the local bucket
+/// with 2, not the 19 it counted by itself.
+#[tokio::test]
+async fn provider_counters_lower_the_local_buckets() {
+    use server::metadata::rate_limit::{self, METRON_DAY, METRON_MIN};
+
+    // Spawned first: the reset headers below are relative to now.
+    let app = TestApp::spawn_with_metron("u", "p", true).await;
+    let mock = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/series/"))
+        .respond_with(limit_headers(
+            ResponseTemplate::new(200).set_body_json(paged(json!([]))),
+            2,
+            40,
+            100,
+            3000,
+        ))
+        // The first call, then the two the provider said were left.
+        .expect(3)
+        .mount(&mock)
+        .await;
+
+    let mut redis = app.state().jobs.redis.clone();
+    let client = MetronClient::with_base_url("u", "p", mock.uri(), redis.clone());
+
+    client.search_series(&any_series_query()).await.expect("1");
+    let (min_left, min_ttl) = rate_limit::snapshot(&mut redis, &METRON_MIN).await.unwrap();
+    assert_eq!(min_left, 2, "local minute bucket follows the provider");
+    assert!(
+        (35..=41).contains(&min_ttl),
+        "expires at the provider's reset: {min_ttl}"
+    );
+    let (day_left, day_ttl) = rate_limit::snapshot(&mut redis, &METRON_DAY).await.unwrap();
+    assert_eq!(day_left, 100);
+    assert!((2990..=3001).contains(&day_ttl), "{day_ttl}");
+
+    client.search_series(&any_series_query()).await.expect("2");
+    client.search_series(&any_series_query()).await.expect("3");
+    // Nothing left: refused locally, without a request (`.expect(3)`).
+    let err = client
+        .search_series(&any_series_query())
+        .await
+        .expect_err("refused locally");
+    assert!(matches!(err, ProviderError::QuotaExceeded { .. }));
+}
+
+/// After a 429 nothing goes to Metron until the later of `Retry-After`
+/// and the exhausted window's reported reset.
+#[tokio::test]
+async fn a_429_closes_the_bucket_until_the_providers_reset() {
+    // Spawned first: the reset headers below are relative to now.
+    let app = TestApp::spawn_with_metron("u", "p", true).await;
+    let mock = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(limit_headers(
+            ResponseTemplate::new(429)
+                .insert_header("Retry-After", "30")
+                .set_body_string("rate limited"),
+            0,
+            45,
+            4000,
+            3000,
+        ))
+        // One request reaches Metron; the repeats are refused locally.
+        .expect(1)
+        .mount(&mock)
+        .await;
+
+    let client = MetronClient::with_base_url("u", "p", mock.uri(), app.state().jobs.redis.clone());
+
+    let first = client
+        .search_series(&any_series_query())
+        .await
+        .expect_err("429");
+    let ProviderError::QuotaExceeded { retry_after_secs } = first else {
+        panic!("expected quota, got {first:?}");
+    };
+    assert!(
+        (44..=46).contains(&retry_after_secs),
+        "waits for the window's reset, not the shorter Retry-After: {retry_after_secs}"
+    );
+    for _ in 0..3 {
+        let again = client
+            .search_series(&any_series_query())
+            .await
+            .expect_err("still closed");
+        let ProviderError::QuotaExceeded { retry_after_secs } = again else {
+            panic!("expected quota, got {again:?}");
+        };
+        assert!(retry_after_secs >= 40, "{retry_after_secs}");
+    }
+}
+
+/// A retry after a server error is a request Metron counts: it takes a
+/// slot, and with none left the client stops instead of sending it.
+#[tokio::test]
+async fn a_retry_takes_a_rate_limit_slot() {
+    // Spawned first: the reset headers below are relative to now.
+    let app = TestApp::spawn_with_metron("u", "p", true).await;
+    let mock = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(limit_headers(ResponseTemplate::new(503), 0, 50, 4000, 3000))
+        .expect(1)
+        .mount(&mock)
+        .await;
+
+    let mut redis = app.state().jobs.redis.clone();
+    // One slot left this minute: the first attempt takes it.
+    server::metadata::rate_limit::sync(
+        &mut redis,
+        &server::metadata::rate_limit::METRON_MIN,
+        1,
+        50,
+    )
+    .await;
+    let client = MetronClient::with_base_url("u", "p", mock.uri(), redis.clone());
+    let err = client
+        .search_series(&any_series_query())
+        .await
+        .expect_err("503");
+    assert!(matches!(err, ProviderError::Upstream(_)), "{err:?}");
+}
