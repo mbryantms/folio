@@ -14,9 +14,13 @@ import { isStandaloneDisplay } from "@/lib/pwa/display-mode";
  *
  * An installed app has no browser toolbars, so there `100svh` shorter
  * than `100lvh` (with no keyboard up) is this state. When it shows after
- * a return to the foreground, the viewport meta is rewritten, which makes
- * WebKit work the viewport out again. Bounded: a few tries per return, so
- * a device where the two units differ for good is not nudged forever.
+ * a return to the foreground, the viewport meta is changed for a moment
+ * (see `REMEDIES`) to make WebKit work the viewport out again. Bounded:
+ * one try of each remedy per return, so a device where the two units
+ * differ for good is not nudged forever.
+ *
+ * While the app sits in the switcher the Duo lays it out as 466x587; on
+ * return the width comes back (867) and the height does not.
  *
  * A second state, same device (2026-11-30, opened folded then unfolded):
  * the heights all agree, but the layout viewport stops following the
@@ -28,7 +32,7 @@ import { isStandaloneDisplay } from "@/lib/pwa/display-mode";
  * the height is positive, so either reading is this state, and it gets
  * the same rewrite.
  *
- * Whether the rewrite cures either state on the Duo is NOT verified; the log below
+ * Which remedy, if any, cures either state on the Duo is NOT verified; the log below
  * (in Settings → Copy display details) records each check and try so the
  * next capture from the device says.
  */
@@ -45,8 +49,12 @@ export interface ViewportEvent {
 }
 
 const LOG_LIMIT = 40;
-const MAX_TRIES_PER_RETURN = 3;
-const RETRY_MS = 400;
+/** Quiet time before acting on a broken reading. */
+const SETTLE_MS = 300;
+/** How long a remedy's changed meta stays before the original returns. */
+const RESTORE_MS = 120;
+/** From a remedy to the check of whether it worked. */
+const RETRY_MS = 500;
 /** Below this the two units agree (rounding, a hairline). */
 const SHRUNK_PX = 20;
 
@@ -135,39 +143,84 @@ export function viewportDetached(
   return offsetTop > DETACHED_PX || (height !== null && !(height > 0));
 }
 
-/** Rewrite the viewport meta and put it back: the change is what makes
- *  WebKit recompute; the content ends up as it was. */
-function nudge() {
-  const metas = document.querySelectorAll<HTMLMetaElement>(
-    'meta[name="viewport"]',
-  );
-  const meta = metas[metas.length - 1];
-  if (!meta) return;
-  const content = meta.content;
-  meta.content = `${content}, `;
-  requestAnimationFrame(() => {
-    meta.content = content;
-  });
+/**
+ * The ways tried, in order, to make WebKit work the viewport out again.
+ * Each changes what the viewport meta *means* for a moment and puts it
+ * back. The first version only appended ", " to the content, which parses
+ * to the same viewport: three tries on the Duo left 587px at 587px
+ * (capture of 2026-11-30), so every remedy here is a real change.
+ *
+ * - `fit`: `viewport-fit=cover` to `auto` and back. WebKit switches the
+ *   scroll view's inset handling with it, and a stale top inset is what
+ *   the blank band looks like.
+ * - `height`: add `height=device-height`.
+ * - `width`: a fixed width in place of `device-width`.
+ */
+export const REMEDIES = ["fit", "height", "width"] as const;
+export type Remedy = (typeof REMEDIES)[number];
+
+export function remedyContent(content: string, remedy: Remedy): string {
+  switch (remedy) {
+    case "fit":
+      return /viewport-fit=cover/.test(content)
+        ? content.replace("viewport-fit=cover", "viewport-fit=auto")
+        : `${content}, viewport-fit=cover`;
+    case "height":
+      return `${content}, height=device-height`;
+    case "width":
+      return /width=device-width/.test(content)
+        ? content.replace("width=device-width", `width=${window.innerWidth}`)
+        : `${content}, width=${window.innerWidth}`;
+  }
 }
 
 export function installViewportResume(): () => void {
   let tries = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let restore: (() => void) | undefined;
+  let restoreTimer: ReturnType<typeof setTimeout> | undefined;
+  const nudge = (remedy: Remedy) => {
+    const metas = document.querySelectorAll<HTMLMetaElement>(
+      'meta[name="viewport"]',
+    );
+    const meta = metas[metas.length - 1];
+    if (!meta) return;
+    restore?.();
+    const content = meta.content;
+    meta.content = remedyContent(content, remedy);
+    restore = () => {
+      clearTimeout(restoreTimer);
+      restore = undefined;
+      meta.content = content;
+    };
+    restoreTimer = setTimeout(() => restore?.(), RESTORE_MS);
+  };
+  const broken = (event: ViewportEvent) => {
+    const standalone = isStandaloneDisplay();
+    return (
+      viewportShrunk(event.units, standalone) ||
+      viewportDetached(event.visual, standalone)
+    );
+  };
+  // A return from the app switcher passes through other sizes (466x587
+  // on the Duo) for a moment: act only on what is still wrong once the
+  // events stop.
+  const attempt = () => {
+    const event = record("settled");
+    if (!event.visible || !broken(event)) return;
+    if (tries >= REMEDIES.length) return;
+    const remedy = REMEDIES[tries]!;
+    tries++;
+    nudge(remedy);
+    record(`nudge ${tries} ${remedy}`);
+    timer = setTimeout(() => check("after nudge"), RETRY_MS);
+  };
   const check = (why: string) => {
     const event = record(why);
-    if (!event.visible) return;
-    const standalone = isStandaloneDisplay();
-    if (
-      !viewportShrunk(event.units, standalone) &&
-      !viewportDetached(event.visual, standalone)
-    )
-      return;
-    if (tries >= MAX_TRIES_PER_RETURN) return;
-    tries++;
-    nudge();
-    record(`nudge ${tries}`);
+    if (!event.visible || !broken(event)) return;
+    if (tries >= REMEDIES.length) return;
     clearTimeout(timer);
-    timer = setTimeout(() => check("after nudge"), RETRY_MS);
+    timer = setTimeout(attempt, SETTLE_MS);
   };
   const onVisibility = () => {
     if (document.visibilityState === "visible") tries = 0;
@@ -209,6 +262,7 @@ export function installViewportResume(): () => void {
     clearTimeout(timer);
     clearTimeout(resizeTimer);
     clearTimeout(scrollTimer);
+    restore?.();
     visual?.removeEventListener("scroll", onVisualScroll);
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("pageshow", onPageShow);
