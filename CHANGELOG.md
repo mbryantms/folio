@@ -13,6 +13,18 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.95.2](https://github.com/mbryantms/folio/compare/v0.95.1...v0.95.2) (2026-11-30)
+
+
+### Fixed
+
+* **pwa:** offer an update once, and make Reload always reload ([#1857](https://github.com/mbryantms/folio/issues/1857)) ([6dfc0a2](https://github.com/mbryantms/folio/commit/6dfc0a2868bcc3013c4239f8a628fcba97a5d094))
+
+
+### Dependencies
+
+* update rust to v1.100.1 ([#1856](https://github.com/mbryantms/folio/issues/1856)) ([321d2f7](https://github.com/mbryantms/folio/commit/321d2f7f2102b0b286ddf8fb957b44262d28135e))
+
 ## [0.95.1](https://github.com/mbryantms/folio/compare/v0.95.0...v0.95.1) (2026-11-30)
 
 
