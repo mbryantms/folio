@@ -13,6 +13,18 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.95.1](https://github.com/mbryantms/folio/compare/v0.95.0...v0.95.1) (2026-11-30)
+
+
+### Fixed
+
+* **web:** quiet the override-user-edits toggle in the apply diff ([#1855](https://github.com/mbryantms/folio/issues/1855)) ([1a80252](https://github.com/mbryantms/folio/commit/1a80252e52c76438818d7c602b7876d32610af8a))
+
+
+### Dependencies
+
+* update dependency @scalar/api-reference-react to v0.9.98 ([#1852](https://github.com/mbryantms/folio/issues/1852)) ([4d3fc64](https://github.com/mbryantms/folio/commit/4d3fc64c61428e4a021a381d95d38e993f5188c9))
+
 ## [0.95.0](https://github.com/mbryantms/folio/compare/v0.94.1...v0.95.0) (2026-11-29)
 
 
