@@ -13,6 +13,21 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.95.4](https://github.com/mbryantms/folio/compare/v0.95.3...v0.95.4) (2026-11-30)
+
+
+### Dependencies
+
+* lock file maintenance ([#1864](https://github.com/mbryantms/folio/issues/1864)) ([7e52b57](https://github.com/mbryantms/folio/commit/7e52b57c17a7cae04de18f558c278690ed072cc3))
+* lock file maintenance ([#1867](https://github.com/mbryantms/folio/issues/1867)) ([b19b64b](https://github.com/mbryantms/folio/commit/b19b64bf6f3d8f6de37e9ff10cc6b2512c1d67b6))
+* lock file maintenance ([#1868](https://github.com/mbryantms/folio/issues/1868)) ([23cfb65](https://github.com/mbryantms/folio/commit/23cfb658a77f5af675377da92654a8f15dbef62e))
+* update dependency lucide-react to v1.82.0 ([#1866](https://github.com/mbryantms/folio/issues/1866)) ([6608b9f](https://github.com/mbryantms/folio/commit/6608b9f3a8b45a5f6a208d8dfa435dd873f95985))
+* update dependency postcss to v8.5.34 ([#1869](https://github.com/mbryantms/folio/issues/1869)) ([16db3c1](https://github.com/mbryantms/folio/commit/16db3c1e77b11587ee825ad6f39764d1e6ea5bec))
+* update dependency postcss@&lt;8.5.10 to v8.5.34 ([#1870](https://github.com/mbryantms/folio/issues/1870)) ([4c7f800](https://github.com/mbryantms/folio/commit/4c7f800c067a1da37e0ff85b9f9ee34b0a89f23d))
+* update gcr.io image digests ([#1862](https://github.com/mbryantms/folio/issues/1862)) ([d90a1ff](https://github.com/mbryantms/folio/commit/d90a1ffba3e51e83f12ed15e88a73fd9c7b3ff7c))
+* update taiki-e/install-action digest to 073e1fd ([#1771](https://github.com/mbryantms/folio/issues/1771)) ([cf7aa3e](https://github.com/mbryantms/folio/commit/cf7aa3e9aaea5c84540c6a10e90da6335286a4bb))
+* update web-dev-tooling (weekly) ([#1863](https://github.com/mbryantms/folio/issues/1863)) ([ffcfb67](https://github.com/mbryantms/folio/commit/ffcfb67c933feacac38ae08ed3046d7d343dfb6d))
+
 ## [0.95.3](https://github.com/mbryantms/folio/compare/v0.95.2...v0.95.3) (2026-11-30)
 
 
