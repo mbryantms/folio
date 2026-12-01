@@ -13,6 +13,19 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.96.1](https://github.com/mbryantms/folio/compare/v0.96.0...v0.96.1) (2026-12-01)
+
+
+### Fixed
+
+* **metadata:** read GCD's bracketed issue numbers as numbers ([#1887](https://github.com/mbryantms/folio/issues/1887)) ([1afa601](https://github.com/mbryantms/folio/commit/1afa601acb45f11aa3283fb69d2b7d036f5d57cc))
+
+
+### Dependencies
+
+* update dependency sharp to v0.35.6 ([#1885](https://github.com/mbryantms/folio/issues/1885)) ([2e92832](https://github.com/mbryantms/folio/commit/2e92832770abe6f3c3519f164ad2e35f86562489))
+* update dependency sharp@&lt;0.35.0 to v0.35.6 ([#1886](https://github.com/mbryantms/folio/issues/1886)) ([ac09b52](https://github.com/mbryantms/folio/commit/ac09b52bb0b927c17c82644061737882c847d533))
+
 ## [0.96.0](https://github.com/mbryantms/folio/compare/v0.95.7...v0.96.0) (2026-12-01)
 
 
