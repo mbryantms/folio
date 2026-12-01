@@ -32,6 +32,13 @@ descriptions. Today that's the reader's Markers / More menus
 (`min-w-[18rem]`) and the admin Scan mode menu (`w-80`). A caller's
 `w-*` / `min-w-*` / `max-w-*` wins over the default (tailwind-merge).
 
+**Comboboxes** (`components/folio/combobox.tsx`, a searchable list in a
+popover) follow the same rule through `COMBOBOX_CONTENT_WIDTH`, with one
+difference: the floor is the trigger's width or 12rem, whichever is wider,
+so the list never looks narrower than the field it opens from. Option
+labels wrap past the cap instead of truncating; the trigger keeps the full
+label as its `title`.
+
 **Unbounded labels** (a series or issue name, a group path) go in a
 `<span className="min-w-0 truncate" title={…}>` so they stay on one line
 with the full text on hover. Examples: the cover kebab's
