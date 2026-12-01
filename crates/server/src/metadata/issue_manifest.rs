@@ -367,6 +367,7 @@ mod tests {
                     external_id: Some(format!("i{n}")),
                     number: (*n).into(),
                     cover_date: None,
+                    year_only: false,
                 })
                 .collect(),
             complete: true,
