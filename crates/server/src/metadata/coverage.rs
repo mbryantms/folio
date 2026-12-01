@@ -18,7 +18,11 @@
 //!    blacklist + the hard year gate against the *latest* local issue
 //!    year) and [`matcher::score_series`]. Issue numbers no candidate
 //!    covers get up to [`MAX_GAP_SEARCHES`] issue searches, as the split
-//!    detector does.
+//!    detector does. What is still uncovered after every provider ran
+//!    goes through the issue cross-reference ([`cross_ref_uncovered`]):
+//!    an issue id another provider lists asks Metron which series holds
+//!    it, and that Metron row names the ComicVine / GCD series — how a run
+//!    the providers file under another name is found.
 //! 2. **Issue lists** with cover dates for every candidate
 //!    ([`provider_issues`], cached 24 h): ComicVine pages
 //!    `/issues/?filter=volume:`, Metron pages `/api/issue/?series_id=`,
@@ -68,7 +72,7 @@ use crate::metadata::matcher::{
 };
 use crate::metadata::orchestrator::{PreFilter, pre_filter_series};
 use crate::metadata::provider::{
-    IssueListOpts, IssueQuery, MetadataProvider, ProviderError, ProviderIssue,
+    GenericMetadata, IssueListOpts, IssueQuery, MetadataProvider, ProviderError, ProviderIssue,
     ProviderSeriesIssues, SeriesCandidate, SeriesQuery,
 };
 use crate::metadata::range_map;
@@ -82,6 +86,7 @@ use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::str::FromStr;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
@@ -1850,51 +1855,11 @@ pub async fn analyze_sources(
         metron_ids.extend(ranges.iter().map(|r| r.provider_series_id.clone()));
         let mut seen: HashSet<String> = HashSet::new();
         metron_ids.retain(|id| !id.trim().is_empty() && seen.insert(id.clone()));
-        let ttl = crate::metadata::cache::CacheEntity::Series.default_ttl();
         for id in metron_ids.iter().take(MAX_METRON_ROW_BRIDGES) {
-            let cached = crate::metadata::cache::get(
-                &state.db,
-                Source::Metron,
-                crate::metadata::cache::CacheEntity::Series,
-                id,
-                ttl,
-            )
-            .await
-            .ok()
-            .flatten();
-            let row = match cached {
-                Some(row) => row,
-                None => {
-                    metron_prespent += 1;
-                    let fetched = crate::metadata::cache::get_or_revalidate(
-                        &state.db,
-                        Source::Metron,
-                        crate::metadata::cache::CacheEntity::Series,
-                        id,
-                        ttl,
-                        |validators| {
-                            let metron = metron.clone();
-                            let id = id.clone();
-                            async move {
-                                metron
-                                    .fetch_series_conditional(&id, validators.as_ref())
-                                    .await
-                            }
-                        },
-                    )
-                    .await;
-                    match fetched {
-                        Ok(row) => row,
-                        Err(e) => {
-                            tracing::debug!(
-                                error = %e,
-                                metron_id = %id,
-                                "coverage: Metron series row unavailable for bridging"
-                            );
-                            break;
-                        }
-                    }
-                }
+            let (row, spent) = metron_series_row(state, metron, id).await;
+            metron_prespent += spent;
+            let Some(row) = row else {
+                break;
             };
             for ident in &row.identifiers {
                 if unbridged.contains(&ident.source) {
@@ -1934,7 +1899,325 @@ pub async fn analyze_sources(
             .await
         }
     });
-    futures::future::join_all(futs).await
+    let mut out = futures::future::join_all(futs).await;
+    cross_ref_uncovered(state, facts, &mut out, started).await;
+    out
+}
+
+/// A Metron series row through the metadata cache (seven days); its
+/// identifiers carry the series' curated `cv_id` / `gcd_id`. Returns the
+/// row (`None` when the fetch failed) and the requests spent (0 on a
+/// cache hit).
+async fn metron_series_row(
+    state: &AppState,
+    metron: &Arc<dyn MetadataProvider>,
+    id: &str,
+) -> (Option<GenericMetadata>, u32) {
+    let ttl = crate::metadata::cache::CacheEntity::Series.default_ttl();
+    let cached = crate::metadata::cache::get(
+        &state.db,
+        Source::Metron,
+        crate::metadata::cache::CacheEntity::Series,
+        id,
+        ttl,
+    )
+    .await
+    .ok()
+    .flatten();
+    if let Some(row) = cached {
+        return (Some(row), 0);
+    }
+    let fetched = crate::metadata::cache::get_or_revalidate(
+        &state.db,
+        Source::Metron,
+        crate::metadata::cache::CacheEntity::Series,
+        id,
+        ttl,
+        |validators| {
+            let metron = metron.clone();
+            let id = id.to_owned();
+            async move {
+                metron
+                    .fetch_series_conditional(&id, validators.as_ref())
+                    .await
+            }
+        },
+    )
+    .await;
+    match fetched {
+        Ok(row) => (Some(row), 1),
+        Err(e) => {
+            tracing::debug!(
+                error = %e,
+                metron_id = %id,
+                "coverage: Metron series row unavailable for bridging"
+            );
+            (None, 1)
+        }
+    }
+}
+
+/// How many uncovered runs per analysis the issue cross-reference asks
+/// Metron about — one request each, longest run first.
+pub const MAX_ISSUE_XREFS: usize = 3;
+
+/// Issue cross-reference for what the searches left uncovered. Providers
+/// disagree on series *names* as well as boundaries: ComicVine files The
+/// Incredible Hulk Annual #1–20 as one volume, while Metron and GCD file
+/// the 1968–72 books, published as "King-Size Special" / "Special", under
+/// another name that no local-name search, alias or gap search reaches.
+/// The issue itself is the link:
+///
+/// 1. **Metron**: for each run Metron leaves uncovered, the issue id
+///    ComicVine (else GCD) lists for its first issue goes to Metron's
+///    issue cross-reference (`/api/issue/?cv_id=`), which answers with
+///    the Metron series holding that issue, whatever it is called.
+/// 2. **ComicVine / GCD**: the Metron series that cover what they leave
+///    uncovered name their own series in the row's `cv_id` / `gcd_id`
+///    (cached rows, as the Metron-row bridge reads them).
+///
+/// Found series join the analysis as [`CandidateOrigin::Bridge`]
+/// candidates, are listed like any other, and go through the same cover
+/// and date checks, so a wrong cross-reference only adds a candidate the
+/// cover doesn't take.
+async fn cross_ref_uncovered(
+    state: &AppState,
+    facts: &SeriesFacts,
+    out: &mut [ProviderAnalysis],
+    started: Instant,
+) {
+    let usable = |a: &ProviderAnalysis| {
+        matches!(
+            a.status,
+            CoverageStatus::Analyzed | CoverageStatus::NoCandidates
+        )
+    };
+    let Some(mi) = out
+        .iter()
+        .position(|a| a.source == Source::Metron && usable(a))
+    else {
+        return;
+    };
+    let Some(metron) = crate::metadata::apply::build_provider(state, Source::Metron) else {
+        return;
+    };
+
+    // 1. Metron: the series of an issue another provider lists.
+    let donors: Vec<(Source, Vec<Candidate>)> = [Source::ComicVine, Source::Gcd]
+        .iter()
+        .filter_map(|s| {
+            out.iter()
+                .find(|a| a.source == *s)
+                .map(|a| (*s, a.candidates.clone()))
+        })
+        .collect();
+    let donor_refs: Vec<(Source, &[Candidate])> =
+        donors.iter().map(|(s, c)| (*s, c.as_slice())).collect();
+    let asks = issue_xref_donors(&facts.local, &out[mi].candidates, &donor_refs);
+    if !asks.is_empty() {
+        let a = &mut out[mi];
+        let mut budget = Budget {
+            used: a.requests,
+            limit: a.budget,
+            started,
+        };
+        let mut pending: Vec<Candidate> = Vec::new();
+        for (src, id) in asks {
+            if !budget.can_spend(1) {
+                break;
+            }
+            budget.used += 1;
+            match metron.find_issue_series_by_cross_ref(src, &id).await {
+                Ok(hits) => {
+                    // One issue, one series; more is an ambiguous row.
+                    if let [hit] = hits.as_slice()
+                        && !a
+                            .candidates
+                            .iter()
+                            .chain(pending.iter())
+                            .any(|c| c.provider_series_id == hit.external_id)
+                    {
+                        let mut c = blank_candidate(
+                            Source::Metron,
+                            &hit.external_id,
+                            CandidateOrigin::Bridge,
+                        );
+                        c.name = hit.name.clone();
+                        c.year = hit.year_began;
+                        pending.push(c);
+                    }
+                }
+                Err(e) => {
+                    tracing::debug!(
+                        error = %e,
+                        source = src.as_str(),
+                        issue_id = %id,
+                        "coverage: Metron issue cross-reference failed"
+                    );
+                    break;
+                }
+            }
+        }
+        list_into(state, facts, &*metron, a, pending, &mut budget).await;
+    }
+
+    // 2. ComicVine / GCD: from the Metron rows covering what they miss.
+    let metron_cands = out[mi].candidates.clone();
+    for target in [Source::ComicVine, Source::Gcd] {
+        let Some(ti) = out.iter().position(|a| a.source == target && usable(a)) else {
+            continue;
+        };
+        let ids = metron_series_for_uncovered(&facts.local, &out[ti].candidates, &metron_cands);
+        if ids.is_empty() {
+            continue;
+        }
+        let Some(provider) = crate::metadata::apply::build_provider(state, target) else {
+            continue;
+        };
+        let mut pending: Vec<Candidate> = Vec::new();
+        for id in ids.iter().take(MAX_METRON_ROW_BRIDGES) {
+            let (row, spent) = metron_series_row(state, &metron, id).await;
+            out[mi].requests += spent;
+            let Some(row) = row else {
+                break;
+            };
+            for ident in row.identifiers.iter().filter(|i| i.source == target) {
+                let known = out[ti]
+                    .candidates
+                    .iter()
+                    .chain(pending.iter())
+                    .any(|c| c.provider_series_id == ident.id);
+                if !known && !ident.id.trim().is_empty() {
+                    pending.push(blank_candidate(
+                        target,
+                        ident.id.trim(),
+                        CandidateOrigin::Bridge,
+                    ));
+                }
+            }
+        }
+        let a = &mut out[ti];
+        let mut budget = Budget {
+            used: a.requests,
+            limit: a.budget,
+            started,
+        };
+        list_into(state, facts, &*provider, a, pending, &mut budget).await;
+    }
+}
+
+/// List `pending` into a finished analysis (within [`MAX_CANDIDATES`]).
+async fn list_into(
+    state: &AppState,
+    facts: &SeriesFacts,
+    provider: &dyn MetadataProvider,
+    a: &mut ProviderAnalysis,
+    mut pending: Vec<Candidate>,
+    budget: &mut Budget,
+) {
+    pending.truncate(MAX_CANDIDATES.saturating_sub(a.candidates.len()));
+    if !pending.is_empty() {
+        let mut listed = std::mem::take(&mut a.candidates);
+        list_candidates(
+            &state.jobs.redis,
+            &state.db,
+            facts,
+            provider,
+            pending,
+            &mut listed,
+            budget,
+            a,
+        )
+        .await;
+        a.candidates = listed;
+        if a.status == CoverageStatus::NoCandidates && !a.candidates.is_empty() {
+            a.status = CoverageStatus::Analyzed;
+        }
+    }
+    a.requests = budget.used;
+}
+
+/// What Metron's issue cross-reference is asked for: per run of local
+/// issues `target` leaves uncovered (longest first, at most
+/// [`MAX_ISSUE_XREFS`]), the numeric issue id a donor provider lists for
+/// the run's first issue with an agreeing date — ComicVine before GCD,
+/// in `donors` order.
+pub fn issue_xref_donors(
+    local: &[LocalCovIssue],
+    target: &[Candidate],
+    donors: &[(Source, &[Candidate])],
+) -> Vec<(Source, String)> {
+    let cover = compute_cover(local, target, None);
+    let mut out: Vec<(Source, String)> = Vec::new();
+    for li in gap_representatives(local, &cover.uncovered) {
+        if out.len() >= MAX_ISSUE_XREFS {
+            break;
+        }
+        let found = donors.iter().find_map(|(src, cands)| {
+            cands
+                .iter()
+                .flat_map(|c| c.listed.iter())
+                .filter(|p| {
+                    p.number == li.key
+                        && p.external_id.as_deref().is_some_and(|id| {
+                            !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())
+                        })
+                })
+                .map(|p| (p, li.date_match_listed(p)))
+                .filter(|(_, m)| *m != DateMatch::Conflict)
+                .max_by_key(|(_, m)| m.rank())
+                .and_then(|(p, _)| p.external_id.clone())
+                .map(|id| (*src, id))
+        });
+        if let Some(d) = found
+            && !out.contains(&d)
+        {
+            out.push(d);
+        }
+    }
+    out
+}
+
+/// The Metron series (ids, first-seen order) that the Metron cover
+/// assigns local issues `target`'s own cover leaves uncovered.
+pub fn metron_series_for_uncovered(
+    local: &[LocalCovIssue],
+    target: &[Candidate],
+    metron: &[Candidate],
+) -> Vec<String> {
+    let t = compute_cover(local, target, None);
+    if t.uncovered.is_empty() || metron.is_empty() {
+        return Vec::new();
+    }
+    let m = compute_cover(local, metron, None);
+    let mut ids: Vec<String> = Vec::new();
+    for &i in &t.uncovered {
+        if let Some((ci, _)) = m.assignment[i] {
+            let id = &metron[ci].provider_series_id;
+            if !ids.contains(id) {
+                ids.push(id.clone());
+            }
+        }
+    }
+    ids
+}
+
+/// An unlisted candidate for a known provider series id.
+fn blank_candidate(source: Source, id: &str, origin: CandidateOrigin) -> Candidate {
+    Candidate {
+        provider_series_id: id.to_owned(),
+        name: None,
+        year: None,
+        publisher: None,
+        url: crate::metadata::identifier::canonical_url(source, "series", id),
+        origin,
+        strict: origin == CandidateOrigin::UserLink,
+        name_score: 0.0,
+        listed_count: 0,
+        listed: Vec::new(),
+        partial: false,
+        part: None,
+    }
 }
 
 /// How many linked Metron rows (the main, then the ranges in number
@@ -1976,20 +2259,7 @@ pub async fn analyze_provider<C: ConnectionTrait>(
             pending.push(c);
         }
     };
-    let blank = |id: &str, origin: CandidateOrigin| Candidate {
-        provider_series_id: id.to_owned(),
-        name: None,
-        year: None,
-        publisher: None,
-        url: crate::metadata::identifier::canonical_url(source, "series", id),
-        origin,
-        strict: origin == CandidateOrigin::UserLink,
-        name_score: 0.0,
-        listed_count: 0,
-        listed: Vec::new(),
-        partial: false,
-        part: None,
-    };
+    let blank = |id: &str, origin: CandidateOrigin| blank_candidate(source, id, origin);
 
     // 1. Known ids.
     let mut ext: Vec<&external_id::Model> = facts
@@ -3557,6 +3827,80 @@ mod tests {
             partial: false,
             part: None,
         }
+    }
+
+    /// The Incredible Hulk Annual: Metron covers #5–6 only; ComicVine
+    /// lists #1–6. The one uncovered run (#1–4) asks about ComicVine's #1;
+    /// a donor whose #1 is decades off (GCD's 2024 annual) is not asked.
+    #[test]
+    fn issue_xref_donors_ask_for_each_uncovered_run() {
+        let local: Vec<_> = (1..=6).map(|n| li(&n.to_string(), 1967 + n, 10)).collect();
+        let metron = cand("m", &[("5", d(1972, 10)), ("6", d(1973, 10))]);
+        let mut cv = cand(
+            "cv",
+            &(1..=6)
+                .map(|n| {
+                    (
+                        ["1", "2", "3", "4", "5", "6"][n - 1],
+                        d(1967 + n as i32, 10),
+                    )
+                })
+                .collect::<Vec<_>>(),
+        );
+        for (i, p) in cv.listed.iter_mut().enumerate() {
+            p.external_id = Some((100 + i).to_string());
+        }
+        let mut stray = cand("gcd", &[("1", d(2024, 10))]);
+        stray.listed[0].external_id = Some("555".into());
+        let asks = issue_xref_donors(
+            &local,
+            std::slice::from_ref(&metron),
+            &[(Source::ComicVine, std::slice::from_ref(&cv))],
+        );
+        assert_eq!(asks, vec![(Source::ComicVine, "100".to_owned())]);
+        // Only a date-conflicting donor: nothing to ask.
+        let asks = issue_xref_donors(
+            &local,
+            std::slice::from_ref(&metron),
+            &[(Source::Gcd, std::slice::from_ref(&stray))],
+        );
+        assert!(asks.is_empty());
+        // Nothing uncovered: nothing to ask.
+        assert!(
+            issue_xref_donors(
+                &local,
+                std::slice::from_ref(&cv),
+                &[(Source::ComicVine, std::slice::from_ref(&cv))]
+            )
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn metron_series_for_uncovered_names_the_series_covering_the_gap() {
+        let local: Vec<_> = (1..=6).map(|n| li(&n.to_string(), 1967 + n, 10)).collect();
+        let gcd = cand("g", &[("5", d(1972, 10)), ("6", d(1973, 10))]);
+        let special = cand(
+            "special",
+            &[
+                ("1", d(1968, 10)),
+                ("2", d(1969, 10)),
+                ("3", d(1970, 10)),
+                ("4", d(1971, 10)),
+            ],
+        );
+        let annual = cand("annual", &[("5", d(1972, 10)), ("6", d(1973, 10))]);
+        assert_eq!(
+            metron_series_for_uncovered(
+                &local,
+                std::slice::from_ref(&gcd),
+                &[annual.clone(), special]
+            ),
+            vec!["special".to_owned()]
+        );
+        assert!(
+            metron_series_for_uncovered(&local, std::slice::from_ref(&gcd), &[annual]).is_empty()
+        );
     }
 
     /// GCD dates the 1991–94 Incredible Hulk Annuals `"1991"` (no month),

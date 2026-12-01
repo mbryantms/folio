@@ -1809,3 +1809,21 @@ bridged ids (`analyze_provider` takes a `Vec`), so a four-part split
 reaches GCD as four candidates before any GCD search; the cached rows
 make the next analysis and `series_link::cache_bridge` free. Regression:
 `provider_coverage::gcd_is_bridged_from_the_accepted_metron_rows`.
+
+**Issue cross-reference for uncovered runs (2026-12-01).** Providers also
+disagree on series *names*: ComicVine files The Incredible Hulk Annual
+#1–20 as one volume, while Metron and GCD start "The Incredible Hulk
+Annual" at #5 (1976) and file #1–4, published as "King-Size Special" /
+"Special", under another name. No local-name search, alias or gap issue
+search (all by the local name, behind `NAME_FLOOR`) reaches it. After
+every provider ran, `cross_ref_uncovered` uses the issue as the link:
+for each run Metron leaves uncovered (longest first, at most
+`MAX_ISSUE_XREFS` = 3, one request each) the issue id ComicVine (else
+GCD) lists for the run's first issue goes to Metron's
+`/api/issue/?cv_id=` / `?gcd_id=` (`find_issue_series_by_cross_ref`),
+which answers with the Metron series holding it. Then, for ComicVine and
+GCD, the Metron series covering what they leave uncovered are read as
+rows (cached, ≤ `MAX_METRON_ROW_BRIDGES`) and their `cv_id` / `gcd_id`
+join as candidates. Everything found is a `Bridge` candidate, listed and
+date-checked like any other, inside each provider's request budget.
+Regression: `provider_coverage::uncovered_run_is_found_by_issue_cross_reference`.

@@ -28,6 +28,9 @@
 //!   (provider range detection, [`crate::metadata::series_link`]).
 //! - `GET /api/issue/?series_id=...&number=...` — issue search.
 //! - `GET /api/issue/{id}/` — issue detail.
+//! - `GET /api/issue/?cv_id=...` / `?gcd_id=...` — issue cross-reference:
+//!   the Metron series holding a ComicVine / GCD issue (coverage's
+//!   uncovered-issue pass, [`crate::metadata::coverage`]).
 //!
 //! Response envelope (paged endpoints):
 //! ```text
@@ -734,6 +737,41 @@ struct MIssueDetail {
 
 // ───────── mapping helpers ─────────
 
+/// `?cv_id=` / `?gcd_id=` for a numeric ComicVine / GCD id; `None` for
+/// any other source or a non-numeric id.
+fn cross_ref_params(source: Source, external_id: &str) -> Option<Vec<(&'static str, String)>> {
+    let param = match source {
+        Source::ComicVine => "cv_id",
+        Source::Gcd => "gcd_id",
+        _ => return None,
+    };
+    let id = external_id.trim();
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    Some(vec![(param, id.to_owned())])
+}
+
+/// The distinct series of `?cv_id=` / `?gcd_id=` issue rows.
+fn issue_rows_to_series(rows: &[MIssueListItem]) -> Vec<CrossRefSeries> {
+    let mut out: Vec<CrossRefSeries> = Vec::new();
+    for sr in rows.iter().filter_map(|r| r.series.as_ref()) {
+        let Some(id) = sr.id.map(|i| i.to_string()) else {
+            continue;
+        };
+        if out.iter().any(|c| c.external_id == id) {
+            continue;
+        }
+        out.push(CrossRefSeries {
+            external_id: id,
+            name: sr.name.clone().filter(|n| !n.trim().is_empty()),
+            year_began: sr.year_began,
+            identifiers: Vec::new(),
+        });
+    }
+    out
+}
+
 fn parse_date(raw: &Option<String>) -> Option<NaiveDate> {
     let s = raw.as_deref()?.trim();
     if s.is_empty() {
@@ -1434,22 +1472,29 @@ impl MetadataProvider for MetronClient {
     ) -> ProviderResult<Vec<CrossRefSeries>> {
         // Metron's series filter takes the numeric ComicVine / GCD ids
         // (`SeriesFilter.cv_id` / `.gcd_id`, exact lookups).
-        let param = match source {
-            Source::ComicVine => "cv_id",
-            Source::Gcd => "gcd_id",
-            _ => return Ok(Vec::new()),
-        };
-        let id = external_id.trim();
-        if id.is_empty() || !id.chars().all(|c| c.is_ascii_digit()) {
+        let Some(params) = cross_ref_params(source, external_id) else {
             return Ok(Vec::new());
-        }
-        let params = vec![(param, id.to_owned())];
+        };
         let envelope: Paged<MSeriesList> = self.request("/api/series/", &params).await?;
         Ok(envelope
             .results
             .iter()
             .filter_map(series_list_to_cross_ref)
             .collect())
+    }
+
+    async fn find_issue_series_by_cross_ref(
+        &self,
+        source: Source,
+        external_id: &str,
+    ) -> ProviderResult<Vec<CrossRefSeries>> {
+        // `IssueFilter.cv_id` / `.gcd_id` (exact). A list row carries its
+        // series ref, so the series comes back in the same request.
+        let Some(params) = cross_ref_params(source, external_id) else {
+            return Ok(Vec::new());
+        };
+        let envelope: Paged<MIssueListItem> = self.request("/api/issue/", &params).await?;
+        Ok(issue_rows_to_series(&envelope.results))
     }
 
     async fn fetch_cover(&self, url: &str) -> ProviderResult<Vec<u8>> {

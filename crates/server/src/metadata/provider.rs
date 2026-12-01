@@ -673,6 +673,25 @@ pub trait MetadataProvider: Send + Sync + 'static {
         Ok(Vec::new())
     }
 
+    /// The series holding the issue that another provider (`source`)
+    /// calls `external_id`, by this provider's curated *issue*
+    /// cross-reference (one request). Coverage asks it for a local issue
+    /// no candidate covers but another provider lists with an issue id:
+    /// a run the providers file under different names (ComicVine's
+    /// "The Incredible Hulk Annual" #1–4 are the 1968–72 Specials) is
+    /// found whatever this provider calls it.
+    ///
+    /// Default `Ok(vec![])` means "no cross-reference index". Metron
+    /// overrides it (`/api/issue/?cv_id=` / `?gcd_id=`). `identifiers` is
+    /// empty: the issue rows don't carry the series' own cross-refs.
+    async fn find_issue_series_by_cross_ref(
+        &self,
+        _source: Source,
+        _external_id: &str,
+    ) -> ProviderResult<Vec<CrossRefSeries>> {
+        Ok(Vec::new())
+    }
+
     /// Streams cover bytes. Caller decides the on-disk path. Provider
     /// impls should re-use the per-provider HTTP client (kept alive
     /// for connection pooling) but bypass the rate-limit bucket — CDN
