@@ -1789,3 +1789,196 @@ async fn misfiled_stray_and_empty_ranges_in_an_undated_folder() {
         "no id written for the stray: {stray_ids:?}"
     );
 }
+
+// ───────── issue cross-reference (Incredible Hulk Annual on prod) ─────────
+
+/// The Incredible Hulk Annual (1968) on prod: ComicVine 2860 lists #1–20,
+/// while Metron and GCD start "The Incredible Hulk Annual" in 1976 at #5
+/// and file the 1968–72 books under "The Incredible Hulk Special". No
+/// local-name search finds that series. ComicVine's issue id for #1 asks
+/// Metron's issue cross-reference which series holds it; that Metron
+/// row's `gcd_id` names the GCD series. Every provider then covers #1–6.
+#[tokio::test]
+async fn uncovered_run_is_found_by_issue_cross_reference() {
+    let cv = MockServer::start().await;
+    let metron = MockServer::start().await;
+    let gcd = MockServer::start().await;
+    let annual: Issues = [
+        ("1", "1968-10-01"),
+        ("2", "1969-10-01"),
+        ("3", "1971-01-01"),
+        ("4", "1972-01-01"),
+        ("5", "1976-10-01"),
+        ("6", "1977-11-01"),
+    ]
+    .iter()
+    .map(|(n, d)| ((*n).to_owned(), (*d).to_owned()))
+    .collect();
+    let special: Issues = annual[..4].to_vec();
+    let annual_1976: Issues = annual[4..].to_vec();
+
+    // ComicVine: the linked volume lists all six.
+    mount_cv_listing(&cv, 2860, "The Incredible Hulk Annual", &annual, 80_000).await;
+
+    // Metron: the name search finds only the 1976 series.
+    Mock::given(method("GET"))
+        .and(path("/api/series/"))
+        .and(query_param("name", "The Incredible Hulk Annual"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(paged(json!([
+            {"id": 1621, "series": "The Incredible Hulk Annual (1976)", "year_began": 1976, "issue_count": 16},
+        ]))))
+        .mount(&metron)
+        .await;
+    for (sid, issues, base) in [(1621u32, &annual_1976, 90_000u32), (1700, &special, 91_000)] {
+        let rows: Vec<Value> = issues
+            .iter()
+            .enumerate()
+            .map(|(i, (n, d))| json!({"id": base + i as u32, "number": n, "cover_date": d}))
+            .collect();
+        Mock::given(method("GET"))
+            .and(path("/api/issue/"))
+            .and(query_param("series_id", sid.to_string()))
+            .respond_with(ResponseTemplate::new(200).set_body_json(paged(Value::Array(rows))))
+            .mount(&metron)
+            .await;
+    }
+    // The issue cross-reference: ComicVine's #1 is in Metron's Special.
+    Mock::given(method("GET"))
+        .and(path("/api/issue/"))
+        .and(query_param("cv_id", "80000"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(paged(json!([{
+            "id": 91_000, "number": "1", "cover_date": "1968-10-01",
+            "series": {"id": 1700, "name": "The Incredible Hulk Special", "year_began": 1968},
+        }]))))
+        .expect(1)
+        .mount(&metron)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/series/1700/"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id": 1700, "name": "The Incredible Hulk Special",
+            "sort_name": "Incredible Hulk Special", "year_began": 1968, "issue_count": 4,
+            "cv_id": null, "gcd_id": 9000,
+        })))
+        .expect(1)
+        .mount(&metron)
+        .await;
+
+    // GCD: the name search finds only the 1976 series; 9000 is the Special.
+    let gcd_row = |id: u32, name: &str, year: i32, issues: &Issues, base: u32| {
+        json!({
+            "api_url": format!("https://www.comics.org/api/series/{id}/?format=json"),
+            "name": name,
+            "year_began": year,
+            "publishing_format": "annual",
+            "active_issues": issues.iter().enumerate()
+                .map(|(i, _)| format!("https://www.comics.org/api/issue/{}/?format=json", base + i as u32))
+                .collect::<Vec<_>>(),
+            "issue_descriptors": issues.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(),
+        })
+    };
+    Mock::given(method("GET"))
+        .and(path_regex("^/api/series/name/"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(paged(json!([gcd_row(
+                2348,
+                "The Incredible Hulk Annual",
+                1976,
+                &annual_1976,
+                92_000
+            )]))),
+        )
+        .mount(&gcd)
+        .await;
+    for (sid, name, year, issues, base) in [
+        (
+            2348u32,
+            "The Incredible Hulk Annual",
+            1976,
+            &annual_1976,
+            92_000u32,
+        ),
+        (9000, "The Incredible Hulk Special", 1968, &special, 93_000),
+    ] {
+        Mock::given(method("GET"))
+            .and(path(format!("/api/series/{sid}/")))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(gcd_row(sid, name, year, issues, base)),
+            )
+            .mount(&gcd)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(format!("/api/series/{sid}/overview/")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(gcd_overview(issues, base)))
+            .mount(&gcd)
+            .await;
+    }
+    // Everything else (series cross-reference, gap issue searches) finds
+    // nothing.
+    for server in [&metron, &gcd] {
+        Mock::given(method("GET"))
+            .and(path_regex("^/api/"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(paged(json!([]))))
+            .mount(server)
+            .await;
+    }
+
+    let app = TestApp::spawn_with_all_providers(cv.uri(), metron.uri(), gcd.uri()).await;
+    let db = app.state().db.clone();
+    let tmp = tempfile::tempdir().unwrap();
+    let lib = seed_library(&db, tmp.path()).await;
+    let mut seed = SeriesSeed::new(lib, "The Incredible Hulk Annual");
+    seed.year = Some(1968);
+    seed.publisher = Some("Marvel".into());
+    let series_id = seed.insert(&db).await;
+    seed_issues(
+        &app,
+        lib,
+        series_id,
+        tmp.path(),
+        &[
+            (1.0, 1968, 10),
+            (2.0, 1969, 10),
+            (3.0, 1971, 1),
+            (4.0, 1972, 1),
+            (5.0, 1976, 10),
+            (6.0, 1977, 11),
+        ],
+    )
+    .await;
+    set_external_id(
+        &db,
+        "series",
+        &series_id.to_string(),
+        &Identifier::with_canonical_url(Source::ComicVine, "2860", "series"),
+        SetBy::Provider(Source::ComicVine),
+    )
+    .await
+    .unwrap();
+    let slug = slug_of(&app, series_id).await;
+    let cookie = register_admin(&app).await;
+
+    let body = analyze(&app, &cookie, &slug, false).await;
+    let c = provider(&body, "comicvine");
+    assert_eq!(c["uncovered"], json!([]), "{c}");
+    for (src, special_id, annual_id) in [("metron", "1700", "1621"), ("gcd", "9000", "2348")] {
+        let p = provider(&body, src);
+        assert_eq!(p["status"], "analyzed", "{src}: {p}");
+        assert_eq!(p["uncovered"], json!([]), "{src}: {p}");
+        let cand = p["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["provider_series_id"] == special_id)
+            .unwrap_or_else(|| panic!("{src}: {special_id} missing: {p}"));
+        assert_eq!(cand["origin"], "bridge", "{src}: {cand}");
+        for n in ["1", "2", "3", "4"] {
+            let c = cell(p, n);
+            assert_eq!(c["provider_series_id"], special_id, "{src} #{n}: {c}");
+            assert_eq!(c["date_match"], "confirmed", "{src} #{n}: {c}");
+        }
+        for n in ["5", "6"] {
+            assert_eq!(cell(p, n)["provider_series_id"], annual_id, "{src} #{n}");
+        }
+    }
+}
