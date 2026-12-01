@@ -101,7 +101,8 @@ import type {
 
 import {
   computeWebtoonWindow,
-  placeholderAspectRatio,
+  placeholderStyle,
+  type MeasuredSlot,
 } from "@/lib/reader/webtoon-window";
 import {
   usePageTransition,
@@ -2398,6 +2399,15 @@ function WebtoonView({
   const currentPage = useReaderStore((s) => s.currentPage);
   const setPage = useReaderStore((s) => s.setPage);
   const containerRef = useRef<HTMLElement>(null);
+  // Rendered size of each page slot while its image was mounted (keyed
+  // `${issueId}:${index}`), and the column width, so the placeholder that
+  // replaces a page when the window slides past keeps its exact height
+  // (see `placeholderStyle`). State, not a ref: the placeholders read it
+  // during render. It only changes when a page's size does.
+  const [measuredSlots, setMeasuredSlots] = useState<
+    ReadonlyMap<string, MeasuredSlot>
+  >(() => new Map());
+  const [columnWidth, setColumnWidth] = useState<number | undefined>();
   // Tracks the most recent page index that came from the scroll observer
   // (vs. an external setPage call e.g. from PageStrip). When `currentPage`
   // diverges from this we treat it as an external jump and scroll the
@@ -2452,6 +2462,55 @@ function WebtoonView({
     return () => observer.disconnect();
   }, [issueId, totalPages, setPage]);
 
+  // Record each mounted page's rendered slot size (placeholders are
+  // skipped: their size is what we are trying to get right), plus the
+  // column width the measurements are valid for.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || totalPages === 0) return;
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const updates: [string, MeasuredSlot][] = [];
+      for (const e of entries) {
+        const el = e.target as HTMLElement;
+        const rect = el.getBoundingClientRect();
+        if (el === container) {
+          setColumnWidth(container.clientWidth);
+          continue;
+        }
+        if (el.dataset.mounted !== "true" || rect.height <= 0) continue;
+        updates.push([
+          `${issueId}:${el.dataset.pageIdx}`,
+          { width: rect.width, height: rect.height },
+        ]);
+      }
+      if (updates.length === 0) return;
+      setMeasuredSlots((prev) => {
+        let next: Map<string, MeasuredSlot> | null = null;
+        for (const [key, m] of updates) {
+          const old = prev.get(key);
+          if (
+            old &&
+            Math.abs(old.width - m.width) < 0.5 &&
+            Math.abs(old.height - m.height) < 0.5
+          ) {
+            continue;
+          }
+          next ??= new Map(prev);
+          next.set(key, m);
+        }
+        return next ?? prev;
+      });
+    });
+    observer.observe(container);
+    for (const el of container.querySelectorAll<HTMLElement>(
+      "[data-page-idx]",
+    )) {
+      observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, [issueId, totalPages]);
+
   // External `setPage` calls (PageStrip click, keyboard jump, resumed
   // progress on first paint) should scroll the matching page into view.
   // The `lastObservedPage` ref discriminates these from observer-driven
@@ -2497,7 +2556,17 @@ function WebtoonView({
       {Array.from({ length: totalPages }, (_, i) => {
         const within = i >= mountWindow.start && i <= mountWindow.end;
         return (
-          <div key={`${issueId}-${i}`} data-page-idx={i} className="relative">
+          // `w-full` is load-bearing: in this `items-center` column a slot
+          // without it shrinks to its content, and a placeholder has no
+          // content — it collapsed to 0×0, so every page the window slid
+          // past vanished from above the viewport and the reading
+          // position jumped a page or more (from the 6th page onward).
+          <div
+            key={`${issueId}-${i}`}
+            data-page-idx={i}
+            data-mounted={within ? "true" : "false"}
+            className="relative w-full"
+          >
             {within ? (
               <WebtoonPage
                 issueId={issueId}
@@ -2512,7 +2581,11 @@ function WebtoonView({
                 <span
                   aria-hidden="true"
                   className={`block ${fitClass}`}
-                  style={{ aspectRatio: placeholderAspectRatio(pages[i]) }}
+                  style={placeholderStyle(
+                    pages[i],
+                    measuredSlots.get(`${issueId}:${i}`),
+                    columnWidth,
+                  )}
                 />
               </span>
             )}
