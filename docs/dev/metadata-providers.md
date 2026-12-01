@@ -1128,7 +1128,12 @@ lack #42–70 and the detector mapped them to the 1961 volume, whose own
 local file numbered `471` would also need GCD's narrowed issue search and
 the issue scorer to understand it). `tests/provider_coverage_fantastic_four.rs`
 pins the whole run (173 issues) against recorded ComicVine, Metron and
-GCD responses.
+GCD responses. GCD brackets the number its indexers assign to an issue
+printed without one: Smash! (1966) is `"[163]"`…`"[257]"` once it went
+unnumbered. `gcd::descriptor_number` reads a bracketed plain number as
+the number (`"[163]"` → `"163"`, `"[163] [Variant]"` → `"163"`), so those
+issues list and match like printed numbers; `"[nn]"` ("no number") and
+other bracketed text stay as they are and never match.
 
 **Assignment + cover** (`compute_cover`, pure): a local issue is eligible
 for a candidate listing its canonical number with a non-conflicting date

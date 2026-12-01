@@ -1011,6 +1011,50 @@ async fn uncovered_issues_are_reported_within_budget() {
     assert_eq!(provider(&body, "gcd")["status"], "not_configured");
 }
 
+/// GCD brackets the numbers its indexers assign to issues printed without
+/// one (Smash! is "[163]"…"[257]" after it went unnumbered). Those are the
+/// issues' numbers: the local #500–502 are covered by the bracketed
+/// listings, not left uncovered or split off.
+#[tokio::test]
+async fn gcd_bracketed_numbers_cover_unnumbered_issues() {
+    let gcd = MockServer::start().await;
+    let mut issues = dd_1998()[..5].to_vec();
+    issues.extend(
+        monthly(500..=502, 2009, 10)
+            .into_iter()
+            .map(|(n, d)| (format!("[{n}]"), d)),
+    );
+    Mock::given(method("GET"))
+        .and(path("/api/series/name/Daredevil/"))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(paged(json!([gcd_series(4000, 1998, &issues, 60_000)]))),
+        )
+        .mount(&gcd)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/series/4000/overview/"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(gcd_overview(&issues, 60_000)))
+        .mount(&gcd)
+        .await;
+    let app = TestApp::spawn_with_gcd("gcd-user", "gcd-pass", true, Some(gcd.uri())).await;
+    let (_series_id, slug, _tmp) = seed_daredevil(&app, &[]).await;
+    let cookie = register_admin(&app).await;
+
+    let body = analyze(&app, &cookie, &slug, false).await;
+    let g = provider(&body, "gcd");
+    assert_eq!(g["status"], "analyzed", "{g}");
+    assert_eq!(g["main_series_id"], "4000", "{g}");
+    assert_eq!(g["uncovered"], json!([]), "{g}");
+    assert_eq!(g["proposed_ranges"], json!([]), "{g}");
+    for (n, id) in [("500", "60005"), ("502", "60007")] {
+        let c = cell(g, n);
+        assert_eq!(c["provider_series_id"], "4000", "{n}: {c}");
+        assert_eq!(c["provider_issue_id"], id, "{n}: {c}");
+        assert_eq!(c["date_match"], "confirmed", "{n}: {c}");
+    }
+}
+
 /// The analysis endpoint 404s before the first run, and accept refuses
 /// until a run has finished.
 #[tokio::test]
