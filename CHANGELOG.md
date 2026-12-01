@@ -13,6 +13,29 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.96.0](https://github.com/mbryantms/folio/compare/v0.95.7...v0.96.0) (2026-12-01)
+
+
+### Added
+
+* **coverage:** find uncovered runs through Metron's issue cross-reference ([#1882](https://github.com/mbryantms/folio/issues/1882)) ([2a9da1a](https://github.com/mbryantms/folio/commit/2a9da1a74bcd799f91e44de504531445aca8ed57))
+
+
+### Fixed
+
+* **coverage:** compare GCD year-only cover dates by year ([#1881](https://github.com/mbryantms/folio/issues/1881)) ([c98894b](https://github.com/mbryantms/folio/commit/c98894b4785192bbdb1ce30928a4ed5ef4df845f))
+* **web:** size combobox lists to their labels; stack filter conditions by row width ([#1884](https://github.com/mbryantms/folio/issues/1884)) ([73e4c0f](https://github.com/mbryantms/folio/commit/73e4c0fe434568104d87dfdb0b902ce3cb0f6bab))
+
+
+### Dependencies
+
+* update dependency lucide-react to v1.83.0 ([#1879](https://github.com/mbryantms/folio/issues/1879)) ([c620690](https://github.com/mbryantms/folio/commit/c6206908cff744a4bf2a348b0cb2d69cc2d1b370))
+
+
+### Build & CI
+
+* download and verify oasdiff directly, with retries ([#1883](https://github.com/mbryantms/folio/issues/1883)) ([727b386](https://github.com/mbryantms/folio/commit/727b386184d0a9b451429a44ff7e1ddd4fca905e))
+
 ## [0.95.7](https://github.com/mbryantms/folio/compare/v0.95.6...v0.95.7) (2026-12-01)
 
 
