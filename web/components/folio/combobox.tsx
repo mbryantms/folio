@@ -19,6 +19,15 @@ import {
   PopoverTrigger,
 } from "@/components/folio/popover";
 
+/* The list sizes to its labels like every menu (docs/dev/menus.md): never
+ * narrower than the trigger or 12rem, never wider than 20rem or the room
+ * left on screen. Locking it to the trigger's width squeezed the saved-view
+ * field picker to ~150px and cut "Metadata Completeness" to "Metadata…".
+ * A full-width phone trigger wider than the cap keeps its own width
+ * (min-width wins over max-width). */
+export const COMBOBOX_CONTENT_WIDTH =
+  "w-auto min-w-[max(var(--radix-popover-trigger-width),12rem)] max-w-[min(20rem,var(--radix-popover-content-available-width))]";
+
 export type ComboboxOption = {
   value: string;
   label: string;
@@ -78,6 +87,7 @@ export function Combobox({
           role="combobox"
           aria-expanded={open}
           aria-label={ariaLabel}
+          title={selected?.label}
           disabled={disabled}
           className={cn(
             "w-full justify-between font-normal",
@@ -92,10 +102,7 @@ export function Combobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className={cn(
-          "w-[var(--radix-popover-trigger-width)] p-0",
-          contentClassName,
-        )}
+        className={cn(COMBOBOX_CONTENT_WIDTH, "p-0", contentClassName)}
         align="start"
       >
         <Command shouldFilter={shouldFilter}>
@@ -118,14 +125,14 @@ export function Combobox({
                 >
                   <Check
                     className={cn(
-                      "mr-2 size-4",
+                      "mr-2 size-4 shrink-0",
                       value === opt.value ? "opacity-100" : "opacity-0",
                     )}
                   />
-                  <div className="flex min-w-0 flex-col">
-                    <span className="truncate">{opt.label}</span>
+                  <div className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
+                    <span>{opt.label}</span>
                     {opt.description ? (
-                      <span className="text-muted-foreground truncate text-xs">
+                      <span className="text-muted-foreground text-xs">
                         {opt.description}
                       </span>
                     ) : null}

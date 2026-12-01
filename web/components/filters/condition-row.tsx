@@ -64,58 +64,77 @@ export function ConditionRow({
   );
 
   return (
-    <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-[minmax(160px,1fr)_minmax(140px,1fr)_2fr_auto]">
-      <Combobox
-        options={FIELD_OPTIONS[entity]}
-        value={condition.field}
-        onChange={(next) => {
-          const nextSpec = specFor(next as Field);
-          const nextOp = nextSpec.allowedOps.includes(condition.op)
-            ? condition.op
-            : nextSpec.allowedOps[0];
-          onChange({
-            ...condition,
-            field: next as Field,
-            op: nextOp,
-            value: undefined,
-          });
-        }}
-        placeholder="Choose a field…"
-        searchPlaceholder="Search fields…"
-      />
-      <Select
-        value={condition.op}
-        onValueChange={(next) => {
-          const op = next as Op;
-          // Value-less ops (is_empty, …) drop any stale value.
-          onChange(
-            opTakesNoValue(op)
-              ? { ...condition, op, value: undefined }
-              : { ...condition, op },
-          );
-        }}
-      >
-        <SelectTrigger>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {spec.allowedOps.map((op) => (
-            <SelectItem key={op} value={op}>
-              {OP_LABELS[op]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <div>{valueEditor}</div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={onRemove}
-        aria-label="Remove condition"
-      >
-        <Trash2 className="size-4" />
-      </Button>
+    // Laid out by the row's own width (a container query), not the
+    // viewport: the editor sheet is ~620px even on a desktop, where four
+    // columns cut "Metadata Completeness" to "Metadata Com…".
+    //  - wide (@4xl, 56rem+): field | op | value | delete on one line;
+    //  - sheet / tablet (@md, 28rem+): field | op | delete, value below;
+    //  - phone: field | delete, then op, then value, each full width.
+    // Stacked layouts space whole conditions apart so the next row's field
+    // doesn't read as part of this one.
+    <div className="@container py-1.5 @4xl:py-0">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 @md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] @4xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,2fr)_auto]">
+        <div className="col-start-1 row-start-1 min-w-0">
+          <Combobox
+            options={FIELD_OPTIONS[entity]}
+            value={condition.field}
+            onChange={(next) => {
+              const nextSpec = specFor(next as Field);
+              const nextOp = nextSpec.allowedOps.includes(condition.op)
+                ? condition.op
+                : nextSpec.allowedOps[0];
+              onChange({
+                ...condition,
+                field: next as Field,
+                op: nextOp,
+                value: undefined,
+              });
+            }}
+            placeholder="Choose a field…"
+            searchPlaceholder="Search fields…"
+          />
+        </div>
+        <div className="col-span-full row-start-2 min-w-0 @md:col-span-1 @md:col-start-2 @md:row-start-1">
+          <Select
+            value={condition.op}
+            onValueChange={(next) => {
+              const op = next as Op;
+              // Value-less ops (is_empty, …) drop any stale value.
+              onChange(
+                opTakesNoValue(op)
+                  ? { ...condition, op, value: undefined }
+                  : { ...condition, op },
+              );
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {spec.allowedOps.map((op) => (
+                <SelectItem key={op} value={op}>
+                  {OP_LABELS[op]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {valueEditor ? (
+          <div className="col-span-full row-start-3 min-w-0 @md:row-start-2 @4xl:col-span-1 @4xl:col-start-3 @4xl:row-start-1">
+            {valueEditor}
+          </div>
+        ) : null}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={onRemove}
+          aria-label="Remove condition"
+          className="col-start-2 row-start-1 @md:col-start-3 @4xl:col-start-4"
+        >
+          <Trash2 className="size-4" />
+        </Button>
+      </div>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /**
- * The dropdown-menu standard (docs/dev/menus.md):
+ * The dropdown-menu standard (docs/dev/menus.md), which the folio
+ * Combobox list follows too:
  *  - every menu sizes to its labels (192px floor, 20rem cap) instead of the
  *    vendored "as wide as the trigger" default, which squeezed a kebab's
  *    menu to 128–160px and wrapped its labels;
@@ -8,7 +9,7 @@
  *    items after it don't read as part of it;
  *  - destructive actions in list-built menus go last, after a separator.
  */
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 let touch = false;
@@ -26,6 +27,7 @@ import {
 } from "@/components/folio/dropdown-menu";
 import { DropdownMenuResponsiveSub } from "@/components/folio/dropdown-menu-responsive-sub";
 import { splitDestructive } from "@/components/folio/menu-actions";
+import { Combobox, COMBOBOX_CONTENT_WIDTH } from "@/components/folio/combobox";
 
 beforeEach(() => {
   touch = false;
@@ -130,5 +132,40 @@ describe("splitDestructive", () => {
     ]);
     expect(safe.map((a) => a.id)).toEqual(["a", "b"]);
     expect(destructive.map((a) => a.id)).toEqual(["del", "purge"]);
+  });
+});
+
+describe("combobox list width", () => {
+  it("sizes to its labels, at least as wide as the trigger", () => {
+    render(
+      <Combobox
+        options={[{ value: "mc", label: "Metadata Completeness" }]}
+        value="mc"
+        onChange={() => {}}
+        aria-label="Field"
+      />,
+    );
+    const trigger = screen.getByRole("combobox", { name: "Field" });
+    // A truncated trigger still shows the full field name on hover.
+    expect(trigger.getAttribute("title")).toBe("Metadata Completeness");
+    fireEvent.click(trigger);
+    const content = document.querySelector<HTMLElement>(
+      "[data-slot=popover-content]",
+    );
+    expect(content).not.toBeNull();
+    expect(content!.className).toContain("w-auto");
+    expect(content!.className).toContain(
+      "min-w-[max(var(--radix-popover-trigger-width),12rem)]",
+    );
+    expect(content!.className).toContain("max-w-[min(20rem,");
+    expect(content!.className).not.toContain(
+      "w-[var(--radix-popover-trigger-width)]",
+    );
+    expect(COMBOBOX_CONTENT_WIDTH).toContain("w-auto");
+    // Labels are never cut off with an ellipsis; past the cap they wrap.
+    const option = screen.getByRole("option", {
+      name: "Metadata Completeness",
+    });
+    expect(option.querySelector(".truncate")).toBeNull();
   });
 });

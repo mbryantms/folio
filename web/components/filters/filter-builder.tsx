@@ -320,7 +320,9 @@ export function FilterBuilder({
       <Separator />
 
       <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
+        {/* Wraps on a phone: "Add condition" drops to its own line
+            instead of running off the sheet's edge. */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground text-sm">Match</span>
             <Select
@@ -335,9 +337,11 @@ export function FilterBuilder({
                 <SelectItem value="any">any of</SelectItem>
               </SelectContent>
             </Select>
-            <span className="text-muted-foreground text-sm">the following</span>
+            <span className="text-muted-foreground text-sm whitespace-nowrap">
+              the following
+            </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             {atConditionCap ? (
               <span
                 id="filter-condition-cap"
