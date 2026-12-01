@@ -901,9 +901,18 @@ jobs:
           # unauthenticated GitHub API, which rate-limits shared runners and fails
           # the job (#1032). Renovate bumps this via the regex manager in renovate.json.
           OASDIFF_VERSION=1.41.0
-          curl -fsSL https://raw.githubusercontent.com/oasdiff/oasdiff/main/install.sh | version="$OASDIFF_VERSION" sh
-          # The installer drops the binary in /usr/local/bin (on PATH); invoke
-          # it by name, not `./oasdiff` (the old install-to-cwd behavior).
+          # Download and verify the release directly. The upstream install.sh
+          # fetches with `curl -sL` (no --fail, no retry), so a transient
+          # GitHub release error page fails the job as "Checksums do not
+          # match" (three PRs on 2026-12-01). Same checksum check, with retries.
+          asset="oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          base="https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}"
+          tmp=$(mktemp -d)
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o "$tmp/$asset" "$base/$asset"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o "$tmp/checksums.txt" "$base/checksums.txt"
+          (cd "$tmp" && grep " ${asset}\$" checksums.txt | sha256sum -c -)
+          sudo tar -xzf "$tmp/$asset" -C /usr/local/bin oasdiff
+          # /usr/local/bin is on PATH; invoke it by name.
           oasdiff breaking web/lib/api/openapi.json /tmp/pr-openapi.json || \
             ([[ "${{ contains(github.event.pull_request.labels.*.name, 'breaking-change') }}" == "true" ]] && \
               echo "::warning::Breaking changes detected (acknowledged via label)" || \
