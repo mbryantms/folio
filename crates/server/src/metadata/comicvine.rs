@@ -1108,6 +1108,7 @@ impl MetadataProvider for ComicVineClient {
                     external_id: it.id.map(|i| i.to_string()),
                     number,
                     cover_date: parse_date(&it.cover_date).or_else(|| parse_date(&it.store_date)),
+                    year_only: false,
                 });
             }
             offset += n;

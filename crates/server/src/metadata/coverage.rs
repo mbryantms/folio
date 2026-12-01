@@ -150,7 +150,7 @@ fn search_cost(source: Source) -> u32 {
 // ───────── issue lists (public, reusable) ─────────
 
 fn issue_list_key(source: Source, id: &str) -> String {
-    format!("metadata:issue_list:v1:{}:{id}", source.as_str())
+    format!("metadata:issue_list:v2:{}:{id}", source.as_str())
 }
 
 async fn cache_get_list(
@@ -256,14 +256,17 @@ pub async fn provider_issues_with(
         .await?;
     // Keep dates an earlier (GCD) call already found for other pages.
     if let Some(old) = cached {
-        let old_dates: HashMap<&str, NaiveDate> = old
+        let old_dates: HashMap<&str, (NaiveDate, bool)> = old
             .issues
             .iter()
-            .filter_map(|i| i.cover_date.map(|d| (i.number.as_str(), d)))
+            .filter_map(|i| i.cover_date.map(|d| (i.number.as_str(), (d, i.year_only))))
             .collect();
         for i in &mut fresh.issues {
-            if i.cover_date.is_none() {
-                i.cover_date = old_dates.get(i.number.as_str()).copied();
+            if i.cover_date.is_none()
+                && let Some(&(d, year_only)) = old_dates.get(i.number.as_str())
+            {
+                i.cover_date = Some(d);
+                i.year_only = year_only;
             }
         }
         fresh.dates_complete =
@@ -324,7 +327,7 @@ pub fn lookup_provider_issue<'a>(
         .issues
         .iter()
         .filter(|i| issue_number_compare_key(&i.number) == wanted)
-        .map(|i| (i, date_match(year, month, i.cover_date)))
+        .map(|i| (i, date_match_listed(year, month, i)))
         .collect::<Vec<_>>();
     if hits.is_empty() {
         return IssueListLookup::NotListed;
@@ -677,13 +680,24 @@ impl LocalCovIssue {
 
     /// [`date_match`] for this issue, with the year floor for undated ones.
     pub fn date_match(&self, provider: Option<NaiveDate>) -> DateMatch {
+        self.date_match_at(provider, false)
+    }
+
+    /// [`Self::date_match`] against a listed provider issue: a year-only
+    /// provider date ([`ProviderIssue::year_only`]) compares by year.
+    pub fn date_match_listed(&self, provider: &ProviderIssue) -> DateMatch {
+        self.date_match_at(provider.cover_date, provider.year_only)
+    }
+
+    fn date_match_at(&self, provider: Option<NaiveDate>, year_only: bool) -> DateMatch {
         if self.year.is_none()
             && let (Some(floor), Some(d)) = (self.fallback_year, provider)
             && d.year() < floor - FALLBACK_YEAR_SLACK
         {
             return DateMatch::Conflict;
         }
-        date_match(self.year, self.month, provider)
+        let month = if year_only { None } else { self.month };
+        date_match(self.year, month, provider)
     }
 }
 
@@ -879,6 +893,18 @@ impl DateMatch {
     }
 }
 
+/// [`date_match`] against a listed provider issue: a year-only provider
+/// date ([`ProviderIssue::year_only`], GCD's `"1991"`) is compared by
+/// year — read as January it would conflict with a summer cover month.
+pub fn date_match_listed(
+    year: Option<i32>,
+    month: Option<i32>,
+    provider: &ProviderIssue,
+) -> DateMatch {
+    let month = if provider.year_only { None } else { month };
+    date_match(year, month, provider.cover_date)
+}
+
 /// Compare a local issue's cover year / month with a provider cover date.
 pub fn date_match(year: Option<i32>, month: Option<i32>, provider: Option<NaiveDate>) -> DateMatch {
     let (Some(y), Some(d)) = (year, provider) else {
@@ -1016,12 +1042,12 @@ pub fn compute_cover(
     forced_main: Option<usize>,
 ) -> Cover {
     // Per-candidate number → best provider date lookups.
-    let listings: Vec<HashMap<&str, Vec<Option<NaiveDate>>>> = candidates
+    let listings: Vec<HashMap<&str, Vec<&ProviderIssue>>> = candidates
         .iter()
         .map(|c| {
-            let mut m: HashMap<&str, Vec<Option<NaiveDate>>> = HashMap::new();
+            let mut m: HashMap<&str, Vec<&ProviderIssue>> = HashMap::new();
             for i in &c.listed {
-                m.entry(i.number.as_str()).or_default().push(i.cover_date);
+                m.entry(i.number.as_str()).or_default().push(i);
             }
             m
         })
@@ -1038,7 +1064,7 @@ pub fn compute_cover(
                 };
                 let best = dates
                     .iter()
-                    .map(|d| li.date_match(*d))
+                    .map(|p| li.date_match_listed(p))
                     .max_by_key(|m| m.rank())
                     .unwrap_or(DateMatch::Unknown);
                 if best != DateMatch::Conflict {
@@ -2137,7 +2163,7 @@ pub fn issue_xref_donors(
                             !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())
                         })
                 })
-                .map(|p| (p, li.date_match(p.cover_date)))
+                .map(|p| (p, li.date_match_listed(p)))
                 .filter(|(_, m)| *m != DateMatch::Conflict)
                 .max_by_key(|(_, m)| m.rank())
                 .and_then(|(p, _)| p.external_id.clone())
@@ -2899,7 +2925,7 @@ pub fn build_view(
                     .listed
                     .iter()
                     .filter(|p| p.number == li.key)
-                    .max_by_key(|p| li.date_match(p.cover_date).rank());
+                    .max_by_key(|p| li.date_match_listed(p).rank());
                 CoverageCell {
                     number: li.canonical.clone(),
                     provider_series_id: Some(c.provider_series_id.clone()),
@@ -3092,7 +3118,7 @@ pub fn build_view(
                 .iter()
                 .filter(|li| {
                     c.listed.iter().any(|p| {
-                        p.number == li.key && li.date_match(p.cover_date) != DateMatch::Conflict
+                        p.number == li.key && li.date_match_listed(p) != DateMatch::Conflict
                     })
                 })
                 .count() as u32;
@@ -3795,6 +3821,7 @@ mod tests {
                     external_id: Some(format!("{id}-{n}")),
                     number: (*n).into(),
                     cover_date: *dt,
+                    year_only: false,
                 })
                 .collect(),
             partial: false,
@@ -3873,6 +3900,70 @@ mod tests {
         );
         assert!(
             metron_series_for_uncovered(&local, std::slice::from_ref(&gcd), &[annual]).is_empty()
+        );
+    }
+
+    /// GCD dates the 1991–94 Incredible Hulk Annuals `"1991"` (no month),
+    /// listed as Jan 1. Read as January, August 1991 is 7 months off and
+    /// conflicts; flagged year-only, it is compared by year.
+    #[test]
+    fn year_only_provider_dates_compare_by_year() {
+        let jan = |y| ProviderIssue {
+            external_id: None,
+            number: "17".into(),
+            cover_date: d(y, 1),
+            year_only: true,
+        };
+        let local = li("17", 1991, 8);
+        assert_eq!(local.date_match(d(1991, 1)), DateMatch::Conflict);
+        assert_eq!(local.date_match_listed(&jan(1991)), DateMatch::Year);
+        assert_eq!(local.date_match_listed(&jan(1993)), DateMatch::Conflict);
+        assert_eq!(
+            date_match_listed(Some(1991), Some(8), &jan(1991)),
+            DateMatch::Year
+        );
+        // A month-precise January date keeps the month comparison.
+        let precise = ProviderIssue {
+            year_only: false,
+            ..jan(1991)
+        };
+        assert_eq!(local.date_match_listed(&precise), DateMatch::Conflict);
+
+        // The cover takes it: #17–20 listed year-only all assign.
+        let local: Vec<_> = [
+            ("17", 1991, 8),
+            ("18", 1992, 7),
+            ("19", 1993, 8),
+            ("20", 1994, 8),
+        ]
+        .iter()
+        .map(|(n, y, m)| li(n, *y, *m))
+        .collect();
+        let mut gcd = cand(
+            "2348",
+            &[
+                ("17", d(1991, 1)),
+                ("18", d(1992, 1)),
+                ("19", d(1993, 1)),
+                ("20", d(1994, 1)),
+            ],
+        );
+        let cover = compute_cover(&local, std::slice::from_ref(&gcd), None);
+        assert_eq!(
+            cover.uncovered.len(),
+            3,
+            "read as January, 17/19/20 conflict"
+        );
+        for p in &mut gcd.listed {
+            p.year_only = true;
+        }
+        let cover = compute_cover(&local, &[gcd], None);
+        assert!(cover.uncovered.is_empty());
+        assert!(
+            cover
+                .assignment
+                .iter()
+                .all(|a| a.is_some_and(|(_, m)| m == DateMatch::Year))
         );
     }
 
@@ -3975,6 +4066,7 @@ mod tests {
             external_id: None,
             number: "12".into(),
             cover_date: d(1990, 1),
+            year_only: false,
         });
         let cover = compute_cover(&local, &[main, alt.clone()], Some(0));
         let bounds: Vec<(String, String)> = cover
@@ -4032,6 +4124,7 @@ mod tests {
                 external_id: Some("h".into()),
                 number: "½".into(),
                 cover_date: d(1998, 1),
+                year_only: false,
             }],
             ..Default::default()
         };
@@ -4061,11 +4154,13 @@ mod tests {
                     external_id: Some("a".into()),
                     number: "1".into(),
                     cover_date: d(1964, 4),
+                    year_only: false,
                 },
                 ProviderIssue {
                     external_id: Some("b".into()),
                     number: "1".into(),
                     cover_date: d(1998, 11),
+                    year_only: false,
                 },
             ],
             ..Default::default()
@@ -4082,6 +4177,7 @@ mod tests {
                 external_id: Some("a".into()),
                 number: "1".into(),
                 cover_date: d(1998, 1),
+                year_only: false,
             }],
             ..Default::default()
         };
@@ -4135,6 +4231,7 @@ mod tests {
                 external_id: Some(format!("i-{n}")),
                 number: n.into(),
                 cover_date: dt,
+                year_only: false,
             })
             .collect(),
             complete: true,

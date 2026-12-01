@@ -453,6 +453,11 @@ pub struct ProviderIssue {
     /// Cover date (day precision is not meaningful: GCD/Metron store the
     /// first of the month).
     pub cover_date: Option<NaiveDate>,
+    /// `cover_date` carries only a year (stored as Jan 1): GCD dates an
+    /// issue `"1991"` / `"1991-00-00"` when the cover shows no month.
+    /// Coverage compares such a date by year, never as January.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub year_only: bool,
 }
 
 /// A provider series' issue list plus the series' display identity when
@@ -636,6 +641,7 @@ pub trait MetadataProvider: Send + Sync + 'static {
                     external_id: None,
                     number,
                     cover_date: None,
+                    year_only: false,
                 })
                 .collect(),
             complete: true,

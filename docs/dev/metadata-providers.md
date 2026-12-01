@@ -1087,7 +1087,7 @@ is still false for ComicVine).
 | GCD | series index (free after a search) + summary, then `/api/series/<id>/overview/` pages holding the local numbers (`date_hint`, ≤ `LIST_DATE_PAGE_CAP` = 4) | 0–2 + ≤ 4 |
 
 `coverage::provider_issues(state, source, series_id)` is the public
-cache-then-fetch entry point: Redis `metadata:issue_list:v1:<source>:<id>`,
+cache-then-fetch entry point: Redis `metadata:issue_list:v2:<source>:<id>`,
 24 h (`ISSUE_LIST_TTL_SECS`). Only complete listings are cached; a GCD
 entry missing dates for newly hinted numbers is refreshed (GCD's own
 overview cache makes that cheap). `coverage::provider_issue_for(list,
