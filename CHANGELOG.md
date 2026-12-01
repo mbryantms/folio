@@ -13,6 +13,19 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.95.7](https://github.com/mbryantms/folio/compare/v0.95.6...v0.95.7) (2026-12-01)
+
+
+### Fixed
+
+* **reader:** stop webtoon scroll jumping once the page window slides ([#1878](https://github.com/mbryantms/folio/issues/1878)) ([5558474](https://github.com/mbryantms/folio/commit/5558474bb81bac6b3232698ea895c8964440cf1f))
+
+
+### Dependencies
+
+* update dependency eslint to v10.16.0 ([#1875](https://github.com/mbryantms/folio/issues/1875)) ([b2d2ea8](https://github.com/mbryantms/folio/commit/b2d2ea87f2e5600f57afa7c207678cc4da000d8c))
+* update dependency pnpm to v12.24.0 ([#1877](https://github.com/mbryantms/folio/issues/1877)) ([a772c7a](https://github.com/mbryantms/folio/commit/a772c7a8ca5b29808723723c96f949133857a4b5))
+
 ## [0.95.6](https://github.com/mbryantms/folio/compare/v0.95.5...v0.95.6) (2026-11-30)
 
 
