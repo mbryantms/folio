@@ -5,6 +5,7 @@ import {
   computeWebtoonWindow,
   nextPersistedProgressPage,
   placeholderAspectRatio,
+  placeholderStyle,
 } from "@/lib/reader/webtoon-window";
 
 describe("computeWebtoonWindow", () => {
@@ -71,5 +72,38 @@ describe("nextPersistedProgressPage (risk #5 monotonic guard)", () => {
 
   it("is stable at equality", () => {
     expect(nextPersistedProgressPage(7, 7)).toBe(7);
+  });
+});
+
+describe("placeholderStyle", () => {
+  const dims = { image_width: 800, image_height: 2400 };
+
+  it("uses the aspect estimate for a page never measured", () => {
+    expect(placeholderStyle(dims, undefined, 1600)).toEqual({
+      aspectRatio: "800 / 2400",
+    });
+  });
+
+  it("keeps the measured height while the column width is unchanged", () => {
+    // A strip with no server dims: the 2:3 fallback would be ~2400px
+    // short of the 4800px it rendered at — a jump of several screens.
+    expect(
+      placeholderStyle(undefined, { width: 1600, height: 4800 }, 1600),
+    ).toEqual({ aspectRatio: "2 / 3", height: "4800px" });
+  });
+
+  it("drops a measurement taken at another column width", () => {
+    expect(placeholderStyle(dims, { width: 1600, height: 4800 }, 1200)).toEqual(
+      { aspectRatio: "800 / 2400" },
+    );
+  });
+
+  it("ignores a zero-height measurement and an unknown column width", () => {
+    expect(placeholderStyle(dims, { width: 1600, height: 0 }, 1600)).toEqual({
+      aspectRatio: "800 / 2400",
+    });
+    expect(
+      placeholderStyle(dims, { width: 1600, height: 4800 }, undefined),
+    ).toEqual({ aspectRatio: "800 / 2400" });
   });
 });

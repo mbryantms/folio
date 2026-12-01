@@ -43,6 +43,37 @@ export function placeholderAspectRatio(page?: {
   return w && h && w > 0 && h > 0 ? `${w} / ${h}` : "2 / 3";
 }
 
+/** A page's rendered slot size, recorded while its image was mounted. */
+export type MeasuredSlot = { width: number; height: number };
+
+/**
+ * Inline style for an off-window page's placeholder. A page that has been
+ * on screen keeps the height it actually rendered at, as long as the
+ * column is still the width it was measured at: that is exact for every
+ * fit mode and for pages the server has no dims for, where the aspect
+ * estimate (2:3 fallback) can be off by a whole screen on a tall strip.
+ * Otherwise the aspect-ratio estimate. Swapping a page above the viewport
+ * for a placeholder of a different height shifts everything under it —
+ * the scroll jump this guards against.
+ */
+export function placeholderStyle(
+  page:
+    { image_width?: number | null; image_height?: number | null } | undefined,
+  measured: MeasuredSlot | undefined,
+  columnWidth: number | undefined,
+): { aspectRatio: string; height?: string } {
+  const aspectRatio = placeholderAspectRatio(page);
+  if (
+    measured &&
+    measured.height > 0 &&
+    columnWidth !== undefined &&
+    Math.abs(measured.width - columnWidth) < 1
+  ) {
+    return { aspectRatio, height: `${measured.height}px` };
+  }
+  return { aspectRatio };
+}
+
 /**
  * Risk #5 guard: persisted progress is monotonic within a session, so
  * the webtoon observer dragging `currentPage` *backward* during a scroll
