@@ -607,7 +607,7 @@ impl GcdClient {
                 continue;
             }
             let number = canonical_issue_number(&e.number);
-            let base = !e.descriptor.contains('[');
+            let base = !has_variant_bracket(&e.descriptor);
             match issues.iter().position(|i| i.number == number) {
                 Some(pos) => {
                     if base && !is_base[pos] {
@@ -966,7 +966,7 @@ impl GcdClient {
             .iter()
             .filter(|e| e.id != base_id && !key.is_empty() && issue_number_key(&e.number) == key)
             .collect();
-        siblings.sort_by_key(|e| !e.descriptor.contains('['));
+        siblings.sort_by_key(|e| !has_variant_bracket(&e.descriptor));
         let mut out = Vec::new();
         for e in siblings.into_iter().take(VARIANT_DETAIL_CAP) {
             match self.get_json(&["issue", &e.id]).await {
@@ -1175,8 +1175,14 @@ pub(crate) fn name_key(raw: &str) -> String {
 /// Dual-numbered issues keep their primary number: `"42 (471) [Direct
 /// Edition]"` → `"42"`, `"500 (71)"` → `"500"` (see
 /// [`crate::metadata::matcher::split_legacy_number`]).
+/// A bracketed plain number is the number GCD's indexers assigned to an
+/// issue printed without one (`"[163]"` → `"163"`; Smash! is unnumbered
+/// from #163 on), so it matches the local issue like a printed number.
 pub(crate) fn descriptor_number(descriptor: &str) -> String {
     let mut s = descriptor.trim();
+    if let Some((number, _)) = split_bracketed_number(s) {
+        return number.to_owned();
+    }
     if !s.starts_with('[')
         && let Some(i) = s.find(" [")
     {
@@ -1200,13 +1206,39 @@ pub(crate) fn descriptor_number(descriptor: &str) -> String {
 }
 
 /// The bracketed variant label of a descriptor:
-/// `"100 [Cover B]"` → `"Cover B"`. `None` for a plain number.
+/// `"100 [Cover B]"` → `"Cover B"`, `"[163] [Cover B]"` → `"Cover B"`.
+/// `None` for a plain or indexer-assigned number.
 fn descriptor_bracket(descriptor: &str) -> Option<String> {
     let t = descriptor.trim();
-    if t.starts_with('[') {
-        return None;
-    }
+    let t = match split_bracketed_number(t) {
+        Some((_, rest)) => rest,
+        None if t.starts_with('[') => return None,
+        None => t,
+    };
     first_bracket_group(t).and_then(|g| non_empty(&g))
+}
+
+/// Whether a descriptor names a variant (`"1 [British]"`) rather than the
+/// base issue. An indexer-assigned number (`"[163]"`) is not a variant
+/// label; anything bracketed after it is.
+fn has_variant_bracket(descriptor: &str) -> bool {
+    let t = descriptor.trim();
+    split_bracketed_number(t)
+        .map_or(t, |(_, rest)| rest)
+        .contains('[')
+}
+
+/// A descriptor that opens with a bracketed plain number (`"[163]"`,
+/// `"[12.5] [Variant]"`) → the number and the rest. GCD brackets the
+/// numbers its indexers assign to issues printed without one; `"[nn]"`
+/// ("no number") and other bracketed text are not numbers.
+fn split_bracketed_number(descriptor: &str) -> Option<(&str, &str)> {
+    let (inner, rest) = descriptor.strip_prefix('[')?.split_once(']')?;
+    let inner = inner.trim();
+    let (whole, fraction) = inner.split_once('.').unwrap_or((inner, ""));
+    let digits = |p: &str| p.bytes().all(|b| b.is_ascii_digit());
+    (!whole.is_empty() && digits(whole) && digits(fraction) && !(inner.ends_with('.')))
+        .then_some((inner, rest.trim_start()))
 }
 
 fn issue_number_key(raw: &str) -> String {
@@ -2728,6 +2760,23 @@ mod tests {
         assert_eq!(descriptor_number("1 - Capítulo Uno"), "1");
         assert_eq!(descriptor_number("v2#3"), "3");
         assert_eq!(descriptor_number("[nn]"), "[nn]");
+        // Indexer-assigned numbers for unnumbered issues.
+        assert_eq!(descriptor_number("[163]"), "163");
+        assert_eq!(descriptor_number("[ 7 ]"), "7");
+        assert_eq!(descriptor_number("[12.5]"), "12.5");
+        assert_eq!(descriptor_number("[163] [Variant]"), "163");
+        assert_eq!(descriptor_number("[Annual]"), "[Annual]");
+        assert_eq!(descriptor_number("[3.]"), "[3.]");
+        // The assigned number is not a variant label; a bracket after it is.
+        assert!(!has_variant_bracket("[163]"));
+        assert!(has_variant_bracket("[163] [Variant]"));
+        assert!(has_variant_bracket("1 [British]"));
+        assert!(!has_variant_bracket("12"));
+        assert_eq!(descriptor_bracket("[163]"), None);
+        assert_eq!(
+            descriptor_bracket("[163] [Cover B]").as_deref(),
+            Some("Cover B")
+        );
         // Dual numbering (Fantastic Four 1998, GCD series 11218).
         assert_eq!(descriptor_number("42 (471) [Direct Edition]"), "42");
         assert_eq!(descriptor_number("70 (499) [Newsstand]"), "70");
