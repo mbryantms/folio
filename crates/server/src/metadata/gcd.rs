@@ -620,6 +620,7 @@ impl GcdClient {
                         external_id: Some(e.id.clone()),
                         number,
                         cover_date: None,
+                        year_only: false,
                     });
                     is_base.push(base);
                 }
@@ -685,7 +686,7 @@ impl GcdClient {
                     continue;
                 };
                 if issue.cover_date.is_none() {
-                    issue.cover_date = cover_date_of(row, false);
+                    (issue.cover_date, issue.year_only) = listing_cover_date(row);
                 }
                 if let Some(id) = pick(row, &["issue_id", "id"]).and_then(|v| match v {
                     Value::Number(n) => Some(n.to_string()),
@@ -1426,6 +1427,20 @@ fn cover_date_of(v: &Value, strict: bool) -> Option<NaiveDate> {
                 .and_then(|p| parse_publication_date(&p))
                 .and_then(|(y, _, _)| NaiveDate::from_ymd_opt(y, 1, 1))
         })
+}
+
+/// Cover date of an overview row for an issue listing, and whether it is
+/// year-only. A month-less date (`"1991"`, key date `"1991-00-00"`) keeps
+/// its year as Jan 1 but is flagged, so coverage compares it by year —
+/// read as January it is 7 months from an August annual and conflicts.
+fn listing_cover_date(row: &Value) -> (Option<NaiveDate>, bool) {
+    match cover_date_of(row, true) {
+        Some(d) => (Some(d), false),
+        None => {
+            let lenient = cover_date_of(row, false);
+            (lenient, lenient.is_some())
+        }
+    }
 }
 
 // ───────── scalar normalisation ─────────
@@ -2721,6 +2736,26 @@ mod tests {
         assert_eq!(descriptor_number("605.1"), "605.1");
         assert_eq!(descriptor_number("1 (of 4)"), "1 (of 4)");
         assert_eq!(descriptor_number(""), "");
+    }
+
+    #[test]
+    fn listing_cover_date_flags_year_only() {
+        let v = json!({"publication_date": "1991", "key_date": "1991-00-00"});
+        assert_eq!(
+            listing_cover_date(&v),
+            (NaiveDate::from_ymd_opt(1991, 1, 1), true)
+        );
+        let v = json!({"publication_date": "August 1991", "key_date": "1991-08-00"});
+        assert_eq!(
+            listing_cover_date(&v),
+            (NaiveDate::from_ymd_opt(1991, 8, 1), false)
+        );
+        let v = json!({"publication_date": "January 1991"});
+        assert_eq!(
+            listing_cover_date(&v),
+            (NaiveDate::from_ymd_opt(1991, 1, 1), false)
+        );
+        assert_eq!(listing_cover_date(&json!({})), (None, false));
     }
 
     #[test]

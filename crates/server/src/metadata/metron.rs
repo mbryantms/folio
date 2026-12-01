@@ -1416,6 +1416,7 @@ impl MetadataProvider for MetronClient {
                     external_id: it.id.map(|i| i.to_string()),
                     number,
                     cover_date: parse_date(&it.cover_date),
+                    year_only: false,
                 });
             }
             if envelope.next.is_none() || envelope.results.is_empty() {
