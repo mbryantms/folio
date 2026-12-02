@@ -19,7 +19,7 @@ overrides:
   browserslist@<4.28.9: 4.29.6
   undici@>=7.0.0 <7.29.2: 7.30.2
   minimatch@>=10.0.0 <11.0.1: 11.0.9
-  glob@>=9.0.0 <14.0.2: 14.0.6
+  glob@>=9.0.0 <14.0.2: 14.0.7
 
 patchedDependencies:
   react-remove-scroll@2.7.2: 8168310381fc7da7c100edeed3b127bc3a1b11250516a669fc8993bb8eb1371a
