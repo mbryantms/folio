@@ -13,6 +13,40 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.96.2](https://github.com/mbryantms/folio/compare/v0.96.1...v0.96.2) (2026-12-05)
+
+
+### Dependencies
+
+* update actions/setup-node digest to 8fccf15 ([#1915](https://github.com/mbryantms/folio/issues/1915)) ([7dcc7de](https://github.com/mbryantms/folio/commit/7dcc7dee6769b37f571afdb8c4dbdd5ce365fe6a))
+* update dependency @next/eslint-plugin-next to v16.5.0 ([#1919](https://github.com/mbryantms/folio/issues/1919)) ([3805fe8](https://github.com/mbryantms/folio/commit/3805fe81fa6973d7f4c66ddff2ed5740f981a6b6))
+* update dependency @playwright/test to v1.65.2 ([#1913](https://github.com/mbryantms/folio/issues/1913)) ([40a1fbb](https://github.com/mbryantms/folio/commit/40a1fbbbc3fba89e3e0d424d0da8280b2b31b451))
+* update dependency @scalar/api-reference-react to v0.9.100 ([#1911](https://github.com/mbryantms/folio/issues/1911)) ([aa8a514](https://github.com/mbryantms/folio/commit/aa8a514ad3dd9e5b6911c6f02c1e088552436f2a))
+* update dependency @scalar/api-reference-react to v0.9.99 ([#1902](https://github.com/mbryantms/folio/issues/1902)) ([7877948](https://github.com/mbryantms/folio/commit/787794818b25bc568af4dad08fb1d286c9f40e9e))
+* update dependency @tanstack/react-virtual to v3.14.29 ([#1891](https://github.com/mbryantms/folio/issues/1891)) ([e570a7a](https://github.com/mbryantms/folio/commit/e570a7ae372dee0e43a360bfb9e81b627f98d10c))
+* update dependency @tanstack/react-virtual to v3.14.30 ([#1900](https://github.com/mbryantms/folio/issues/1900)) ([96332d6](https://github.com/mbryantms/folio/commit/96332d6c95c62094479c7b08e68c7a7042a6cb91))
+* update dependency @tanstack/react-virtual to v3.14.31 ([#1901](https://github.com/mbryantms/folio/issues/1901)) ([036ff42](https://github.com/mbryantms/folio/commit/036ff426ac3d40e0a10355e75189fd10722a0ef1))
+* update dependency brace-expansion@&gt;=5.0.0 &lt;5.0.9 to v5.1.1 ([#1898](https://github.com/mbryantms/folio/issues/1898)) ([aab03b6](https://github.com/mbryantms/folio/commit/aab03b6c8e97f78ccd0dc41bed167fbd6b32c814))
+* update dependency brace-expansion@&gt;=5.0.0 &lt;5.0.9 to v5.1.2 ([#1899](https://github.com/mbryantms/folio/issues/1899)) ([05b6e8e](https://github.com/mbryantms/folio/commit/05b6e8e46878d959eded1d45a83d3a48eb505803))
+* update dependency cronstrue to v3.53.0 ([#1903](https://github.com/mbryantms/folio/issues/1903)) ([06ed931](https://github.com/mbryantms/folio/commit/06ed931a2aff5e9f29964fd013725a5d24b0078a))
+* update dependency cronstrue to v3.54.0 ([#1912](https://github.com/mbryantms/folio/issues/1912)) ([eb04152](https://github.com/mbryantms/folio/commit/eb04152c4be6fa209b0cb8b1cbf8ecd284028aec))
+* update dependency eslint-config-next to v16.5.0 ([#1920](https://github.com/mbryantms/folio/issues/1920)) ([5e4308b](https://github.com/mbryantms/folio/commit/5e4308b615959baf89446581c108cd80cc653248))
+* update dependency glob@&gt;=9.0.0 &lt;14.0.2 to v14.0.7 ([#1893](https://github.com/mbryantms/folio/issues/1893)) ([29ca17b](https://github.com/mbryantms/folio/commit/29ca17bfca4b34f905403a23dd93d7e309f93582))
+* update dependency lucide-react to v1.84.0 ([#1889](https://github.com/mbryantms/folio/issues/1889)) ([949a9ed](https://github.com/mbryantms/folio/commit/949a9ed33f029d33a10a19b54329a2400f76dd6b))
+* update dependency lucide-react to v1.85.0 ([#1910](https://github.com/mbryantms/folio/issues/1910)) ([f8e7dd6](https://github.com/mbryantms/folio/commit/f8e7dd6cd6ab611e7599a5e9bd745689374659b6))
+* update dependency lucide-react to v1.86.0 ([#1916](https://github.com/mbryantms/folio/issues/1916)) ([48bfeae](https://github.com/mbryantms/folio/commit/48bfeae7859513cd8982d09a78e8bd25109c5b6e))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.10 ([#1907](https://github.com/mbryantms/folio/issues/1907)) ([49106ac](https://github.com/mbryantms/folio/commit/49106ac8728d00f1c8dc75cb56110022e3a823e0))
+* update dependency pnpm to v12.25.0 ([#1894](https://github.com/mbryantms/folio/issues/1894)) ([6a4de86](https://github.com/mbryantms/folio/commit/6a4de86c77f6de6d711215c658119bf7e472b3f2))
+* update dependency pnpm to v12.25.1 ([#1895](https://github.com/mbryantms/folio/issues/1895)) ([dffa168](https://github.com/mbryantms/folio/commit/dffa16807738ae045c8ef399a129d0671cb854bd))
+* update dependency pnpm to v12.26.0 ([#1914](https://github.com/mbryantms/folio/issues/1914)) ([83c5c81](https://github.com/mbryantms/folio/commit/83c5c813fe0039b210b15752b0bf1ab00422b138))
+* update dependency recharts to v3.11.3 ([#1892](https://github.com/mbryantms/folio/issues/1892)) ([8b64f10](https://github.com/mbryantms/folio/commit/8b64f106bfc4c8d325cae8d17a37ea28be0299a3))
+* update dependency undici@&gt;=7.0.0 &lt;7.29.2 to v7.30.3 ([#1917](https://github.com/mbryantms/folio/issues/1917)) ([7207dfd](https://github.com/mbryantms/folio/commit/7207dfdba32527164374b7e364c2b7cf30ce2577))
+* update node.js to c54438b ([#1909](https://github.com/mbryantms/folio/issues/1909)) ([2a29111](https://github.com/mbryantms/folio/commit/2a29111f948fd41a8503ed151979a378d02b708f))
+* update rust crate blake3 to v1.8.9 ([#1854](https://github.com/mbryantms/folio/issues/1854)) ([c0374b4](https://github.com/mbryantms/folio/commit/c0374b49f733c5dae3f2b93d0ff1241163f77d13))
+* update rust crate lettre to v0.11.25 ([#1918](https://github.com/mbryantms/folio/issues/1918)) ([6862d17](https://github.com/mbryantms/folio/commit/6862d17e9525f7c954efc54617a8df16021ffe90))
+* update rust:1-slim-trixie docker digest to 391b75c ([#1908](https://github.com/mbryantms/folio/issues/1908)) ([5581609](https://github.com/mbryantms/folio/commit/55816092c98cb20f8af91f2c2e4f4cc997a895bc))
+* update softprops/action-gh-release digest to 88b7839 ([#1897](https://github.com/mbryantms/folio/issues/1897)) ([26d9dc1](https://github.com/mbryantms/folio/commit/26d9dc17179c7779d512dcaae4d99b89a63e46ee))
+
 ## [0.96.1](https://github.com/mbryantms/folio/compare/v0.96.0...v0.96.1) (2026-12-01)
 
 
