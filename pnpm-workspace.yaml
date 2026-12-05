@@ -150,7 +150,7 @@ overrides:
   # AHEAD of the pin (see js-yaml note above).
   # Delete when `pnpm why undici` shows no in-range (<7.29.0) consumers,
   # i.e. once @scalar/json-magic's pin moves past 7.29.0.
-  "undici@>=7.0.0 <7.29.2": "7.30.2"
+  "undici@>=7.0.0 <7.29.2": "7.30.3"
   # GHSA-g3hv-75wg-m249 — minimatch >=7.0.0 <11.0.1 globParts amplification
   # DoS in firstPhasePreProcess() (moderate). Only the 10.x copy is in range:
   # the 3.x (eslint-plugin-import / jsx-a11y / react) and 5.x
