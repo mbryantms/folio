@@ -218,7 +218,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"]
 
 # Metrics
 metrics = "0.24"
-metrics-exporter-prometheus = "0.18"
+metrics-exporter-prometheus = "0.19"
 metrics-process = "2.4"  # process/runtime gauges (CPU/RSS/FDs) for /metrics
 
 # Errors
