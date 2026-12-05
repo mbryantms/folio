@@ -217,7 +217,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"]
 # monitoring. Re-pin here if OTLP is ever wired for real.
 
 # Metrics
-metrics = "0.24"
+metrics = "0.25"
 metrics-exporter-prometheus = "0.18"
 metrics-process = "2.4"  # process/runtime gauges (CPU/RSS/FDs) for /metrics
 
