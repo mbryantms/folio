@@ -81,7 +81,7 @@ importers:
         version: 5.10.7
       cronstrue:
         specifier: ^3.38.0
-        version: 3.57.0
+        version: 3.59.0
       lucide-react:
         specifier: 1.87.0
         version: 1.87.0(@types/react@19.3.3)(react@19.3.1)
@@ -3575,8 +3575,8 @@ packages:
     resolution: {integrity: sha512-ST6Y7vq40qyah/5sGTKpj2DpABiRL9khy8xC+amICUXbwAWXzzzWs11wxyV/hG+SVQHMLyUKRxBZpqElsJo8+Q==}
     engines: {node: '>=18'}
 
-  cronstrue@3.57.0:
-    resolution: {integrity: sha512-UhjcSPqGG3go/pN9GG5n7UX1SfuW/fqtPj4Ea8wvM+aebnIilbeYn7orB3gtLfvq2Jq7YhMlY+2B+xnMgAWvVA==}
+  cronstrue@3.59.0:
+    resolution: {integrity: sha512-Cs8K2fvcuNuibTHOwsbuJ3hns1qjlWJTdKUC1HNPq7pqS9I7/qia9z4YFiR8AKz4MFBs7o+64QFHCIieNuYjbg==}
     hasBin: true
 
   cross-spawn@7.1.2:
@@ -10006,7 +10006,7 @@ snapshots:
     dependencies:
       luxon: 3.7.2
 
-  cronstrue@3.57.0: {}
+  cronstrue@3.59.0: {}
 
   cross-spawn@7.1.2:
     dependencies:
