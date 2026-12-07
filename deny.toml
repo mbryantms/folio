@@ -66,23 +66,9 @@ ignore = [
     # advisory lands — no upstream will ship a fix for it.
     "RUSTSEC-2026-0543",
     "RUSTSEC-2026-0555",
-    # Bundled SQLite < 3.54.0 can return uninitialized page-cache memory
-    # when a database is opened together with a sibling `-wal` file whose
-    # page size differs (RUSTSEC-2026-0459 / CVE-2026-119375, 2026-10-30).
-    # Fixed in `libsqlite3-sys` 0.39, which nothing in the graph can take
-    # yet: our 0.37.0 (bundled SQLite 3.51.3) comes from `sqlx-sqlite`
-    # 0.9.0, the latest, which requires `>=0.30.1, <0.38.0`, under sea-orm
-    # 2's `sqlx-sqlite` feature (re-checked 2026-11-09). Not reachable: the
-    # one production open is `metadata::local_db::open`, on an
-    # operator-chosen file, with `mode=ro&immutable=true` (sqlx forwards
-    # the flag). SQLite treats an immutable open like a temp file and
-    # never looks for a `-wal` (`act_like_temp_file` in the bundled
-    # pager.c; also checked live: rows present only in the WAL are
-    # invisible under `immutable=true`). The `mode=rwc` open in
-    # tests/local_metadata_db.rs writes its own fixture. Delete when
-    # sqlx-sqlite allows libsqlite3-sys 0.39 and `cargo tree -i
-    # libsqlite3-sys` shows it.
-    "RUSTSEC-2026-0459",
+    # Pruned 2026-12-07: RUSTSEC-2026-0459 (bundled SQLite < 3.54 with a
+    # mismatched `-wal` sibling). sqlx-sqlite now takes libsqlite3-sys 0.40,
+    # past the 0.39 fix.
     # Pruned 2026-11-13 (`zip` < 9; the one affected copy, zip 8.6.0 under
     # tesseract-rs, left the graph with Tesseract, and Folio's zip is 9.5):
     # RUSTSEC-2026-0367, -0368, -0369 and -0429, and the GitHub-only
