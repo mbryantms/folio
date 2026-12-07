@@ -60,6 +60,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { gzipSync } from "node:zlib";
 import { resolve, dirname, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -141,6 +142,41 @@ function scanForbiddenImports() {
   }
 }
 
+/**
+ * Every `static/chunks/*.js` path the route's client-reference manifest
+ * references. The manifest is evaluated rather than grepped: since Next
+ * 16.5 it is a script that builds its strings from shared prefixes
+ * (`p0 + "1g35wzmf6ostz.js"`), so no complete chunk path appears in the
+ * source text. Evaluating it into a throwaway global and walking every
+ * string value reads both that form and the older literal-JSON one.
+ */
+function manifestChunkPaths(manifestPath) {
+  const sandbox = { globalThis: {} };
+  sandbox.globalThis = sandbox;
+  try {
+    runInNewContext(readFileSync(manifestPath, "utf8"), sandbox, {
+      filename: manifestPath,
+      timeout: 5000,
+    });
+  } catch (err) {
+    fail(`Could not evaluate ${manifestPath}: ${err.message}`);
+  }
+  const out = new Set();
+  const seen = new Set();
+  const walk = (v) => {
+    if (typeof v === "string") {
+      const m = /static\/chunks\/.*\.js$/.exec(v);
+      if (m) out.add(decodeURIComponent(m[0]));
+      return;
+    }
+    if (v === null || typeof v !== "object" || seen.has(v)) return;
+    seen.add(v);
+    for (const child of Object.values(v)) walk(child);
+  };
+  walk(sandbox.__RSC_MANIFEST);
+  return out;
+}
+
 // 2) Build the project (if not already built) and measure the route's
 //    First Load JS by summing gzipped chunk sizes.
 function measureChunks() {
@@ -155,13 +191,7 @@ function measureChunks() {
   if (!existsSync(manifestPath)) {
     fail(`Manifest not found after build: ${manifestPath}`);
   }
-  const manifest = readFileSync(manifestPath, "utf8");
-  // Pull every "static/chunks/...js" path the route's manifest references.
-  const chunkPaths = new Set(
-    [...manifest.matchAll(/static\/chunks\/[^"]*?\.js/g)].map((m) =>
-      decodeURIComponent(m[0]),
-    ),
-  );
+  const chunkPaths = manifestChunkPaths(manifestPath);
   if (chunkPaths.size === 0) {
     fail(`No chunk paths found in manifest: ${manifestPath}`);
   }
