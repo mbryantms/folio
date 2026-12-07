@@ -250,6 +250,23 @@
       ]
     },
     {
+      "description": "metrics + metrics-exporter-prometheus + metrics-process share the `metrics::Recorder` trait: the exporter and metrics-process each pin the `metrics` minor they were built against, so bumping any one alone leaves two `metrics` versions in Cargo.lock and `with_local_recorder(&PrometheusRecorder)` fails to type-check (#1905/#1906 proved it). metrics-process is the slow one (3.0.0, on metrics 0.25 + exporter 0.19, was merged upstream 2026-12-04 but not yet published), so the group waits for it. Force one branch regardless of update type.",
+      "matchManagers": [
+        "cargo"
+      ],
+      "matchPackageNames": [
+        "metrics",
+        "metrics-exporter-prometheus",
+        "metrics-process"
+      ],
+      "groupName": "metrics",
+      "separateMajorMinor": false,
+      "automerge": false,
+      "addLabels": [
+        "coordinated-bump"
+      ]
+    },
+    {
       "description": "GitHub Actions: digest pins + patch/minor auto-merge once CI is green. Majors stay behind the major-review rule.",
       "matchManagers": [
         "github-actions"
