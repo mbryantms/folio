@@ -17,7 +17,7 @@ overrides:
   brace-expansion@>=2.0.0 <2.1.4: 2.1.8
   brace-expansion@>=5.0.0 <5.0.9: 5.1.2
   browserslist@<4.28.9: 4.29.6
-  undici@>=7.0.0 <7.29.2: 7.30.4
+  undici@>=7.0.0 <7.29.2: 7.30.5
   minimatch@>=10.0.0 <11.0.1: 11.0.10
   glob@>=9.0.0 <14.0.2: 14.0.7
 
@@ -6175,10 +6175,6 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
-  undici@7.30.4:
-    resolution: {integrity: sha512-6Rm9gfqCSduFg96dw2p7LwBtT67I8b+5/qYOY9o9+CPdbfs8sEiNvXs7FTn8d7TW5ykMsk+aWE/jIYhDnmNOWg==}
-    engines: {node: '>=20.18.1'}
-
   undici@7.30.5:
     resolution: {integrity: sha512-i3Q7zyqV+qOwVSWUtILr0mXTQt0oUevFobbyCKiQ2MZKgYufbel4+RtdTcfvFt89g0kIaLkTzuYsNZNrUNnwHA==}
     engines: {node: '>=20.18.1'}
@@ -6971,7 +6967,7 @@ snapshots:
       open: 8.4.2
       picomatch: 4.0.7
       systeminformation: 5.33.32
-      undici: 7.30.4
+      undici: 7.30.5
       which: 4.0.0
       yocto-spinner: 1.2.2
 
@@ -13178,8 +13174,6 @@ snapshots:
   undici-types@7.24.6: {}
 
   undici-types@8.9.0: {}
-
-  undici@7.30.4: {}
 
   undici@7.30.5: {}
 
