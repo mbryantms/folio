@@ -900,7 +900,7 @@ jobs:
           # Pinned: with no `version` the installer resolves "latest" through the
           # unauthenticated GitHub API, which rate-limits shared runners and fails
           # the job (#1032). Renovate bumps this via the regex manager in renovate.json.
-          OASDIFF_VERSION=1.41.0
+          OASDIFF_VERSION=1.42.0
           # Download and verify the release directly. The upstream install.sh
           # fetches with `curl -sL` (no --fail, no retry), so a transient
           # GitHub release error page fails the job as "Checksums do not
