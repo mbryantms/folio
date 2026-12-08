@@ -296,7 +296,12 @@ export function useScanEvents(opts?: {
       const keys = [...pending.values()];
       pending.clear();
       for (const key of keys) {
-        qc.invalidateQueries({ queryKey: key });
+        // `cancelRefetch: false`: a fetch already in flight is kept, not
+        // aborted and restarted. TanStack's default cancels it, so during a
+        // scan or thumbnail storm a snapshot slower than one flush window
+        // (the Background work snapshot, a scan batch) was aborted every
+        // window and never landed — the page froze on its first data.
+        void qc.invalidateQueries({ queryKey: key }, { cancelRefetch: false });
       }
     };
     const enqueueInvalidations = (keys: readonly (readonly unknown[])[]) => {

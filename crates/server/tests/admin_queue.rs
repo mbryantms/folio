@@ -340,6 +340,103 @@ async fn dead_jobs_unknown_queue_returns_422() {
     assert_eq!(body["error"]["code"], "unknown_queue");
 }
 
+/// apalis-redis ≥ 1.2 creates a *new* dead key as a ZSET scored by kill time
+/// (only a key that already exists keeps its SET type). Every dead-key reader
+/// used set-only commands, so once a queue's dead key was created fresh —
+/// e.g. after a purge — the Background work snapshot, the dead-letter
+/// counts and the Failed jobs tab all failed with `WRONGTYPE` (prod
+/// 2026-12-08). All of them must read either type.
+#[tokio::test]
+async fn dead_key_created_as_zset_is_read_everywhere() {
+    let app = TestApp::spawn().await;
+    let admin = register_authed(&app, "admin@example.com", "correctly-horse-battery").await;
+    let (dead, data, meta, mut conn) = scan_dead_keys(&app);
+
+    for (id, done_at) in [("z-old", 1000i64), ("z-new", 2000i64)] {
+        let _: i64 = conn.zadd(&dead, id, done_at).await.unwrap();
+        let _: i64 = conn.hset(&data, id, json!({}).to_string()).await.unwrap();
+        let _: () = conn
+            .hset_multiple(
+                format!("{meta}:{id}"),
+                &[
+                    ("status", "Failed".to_owned()),
+                    ("done_at", done_at.to_string()),
+                    ("result", format!("boom {id}")),
+                ],
+            )
+            .await
+            .unwrap();
+    }
+    let key_type: String = redis::cmd("TYPE")
+        .arg(&dead)
+        .query_async(&mut conn)
+        .await
+        .unwrap();
+    assert_eq!(key_type, "zset", "precondition: the 1.2+ layout");
+
+    let resp = send_authed(
+        &app,
+        &admin,
+        Method::GET,
+        "/api/admin/background-work",
+        None,
+    )
+    .await;
+    assert_eq!(
+        resp.status(),
+        StatusCode::OK,
+        "snapshot survives a ZSET dead key"
+    );
+    let body = body_json(resp).await;
+    assert_eq!(body["totals"]["jobs_dead"], 2);
+
+    let resp = send_authed(
+        &app,
+        &admin,
+        Method::GET,
+        "/api/admin/queue/dead-letters",
+        None,
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = body_json(resp).await;
+    let scan = body["queues"]
+        .as_array()
+        .expect("queues array")
+        .iter()
+        .find(|q| q["queue"] == "scan")
+        .expect("scan queue listed");
+    assert_eq!(scan["count"], 2);
+
+    let resp = send_authed(
+        &app,
+        &admin,
+        Method::GET,
+        "/api/admin/queue/dead-jobs?queue=scan",
+        None,
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = body_json(resp).await;
+    assert_eq!(body["total"], 2);
+    assert_eq!(body["jobs"][0]["task_id"], "z-new");
+    assert_eq!(body["jobs"][1]["task_id"], "z-old");
+
+    let resp = send_authed(
+        &app,
+        &admin,
+        Method::POST,
+        "/api/admin/queue/dead-jobs/purge",
+        Some(json!({ "queue": "scan" })),
+    )
+    .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let body = body_json(resp).await;
+    assert_eq!(body["purged"], 2);
+    let left: bool = conn.exists(&dead).await.unwrap();
+    assert!(!left, "purge removes the ZSET dead key");
+}
+
 #[tokio::test]
 async fn retry_dead_job_reenqueues_and_audits() {
     let app = TestApp::spawn().await;

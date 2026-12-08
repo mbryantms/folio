@@ -249,36 +249,43 @@ struct IssueCounts {
 /// Per-library issue roll-up in one pass, over active issues. The cover
 /// predicates mirror `post_scan::needs_cover_work_filter`; `hash_pending`
 /// is `hash_backfill::progress`'s pending count narrowed to active issues.
+///
+/// The hashed-cover test is a LEFT JOIN against the set of hashed issues,
+/// not a correlated `NOT EXISTS` inside the `FILTER`: the planner prices
+/// that SubPlan per row (~1.7e8 on a 50k-issue estate), which trips JIT
+/// compilation on every poll — ~300 ms of a ~460 ms query in production,
+/// against ~115 ms for the join.
 async fn issue_counts<C: ConnectionTrait>(db: &C) -> Result<Vec<IssueCounts>, DbErr> {
     let stmt = Statement::from_sql_and_values(
         db.get_database_backend(),
         r#"
         SELECT
-            library_id,
+            i.library_id,
             COUNT(*)::BIGINT AS total,
             COUNT(*) FILTER (
-                WHERE thumbnails_generated_at IS NOT NULL
-                  AND thumbnail_version >= $1
+                WHERE i.thumbnails_generated_at IS NOT NULL
+                  AND i.thumbnail_version >= $1
             )::BIGINT AS ready,
             COUNT(*) FILTER (
-                WHERE thumbnails_generated_at IS NOT NULL
-                  AND thumbnail_version >= $1
-                  AND NOT EXISTS (
-                      SELECT 1 FROM issue_cover ic
-                      WHERE ic.issue_id = issues.id
-                        AND ic.kind = 'primary'
-                        AND ic.ordinal = 0
-                        AND ic.source_provider = 'archive_extracted'
-                        AND ic.phash IS NOT NULL
-                  )
+                WHERE i.thumbnails_generated_at IS NOT NULL
+                  AND i.thumbnail_version >= $1
+                  AND h.issue_id IS NULL
             )::BIGINT AS hash_only,
-            COUNT(*) FILTER (WHERE thumbnails_error IS NOT NULL)::BIGINT AS errored,
+            COUNT(*) FILTER (WHERE i.thumbnails_error IS NOT NULL)::BIGINT AS errored,
             COUNT(*) FILTER (
-                WHERE hash_algorithm = $2 AND removed_at IS NULL
+                WHERE i.hash_algorithm = $2 AND i.removed_at IS NULL
             )::BIGINT AS hash_pending
-        FROM issues
-        WHERE state = 'active'
-        GROUP BY library_id
+        FROM issues i
+        LEFT JOIN (
+            SELECT DISTINCT ic.issue_id
+              FROM issue_cover ic
+             WHERE ic.kind = 'primary'
+               AND ic.ordinal = 0
+               AND ic.source_provider = 'archive_extracted'
+               AND ic.phash IS NOT NULL
+        ) h ON h.issue_id = i.id
+        WHERE i.state = 'active'
+        GROUP BY i.library_id
         "#,
         [THUMBNAIL_VERSION.into(), HASH_ALGORITHM_PENDING.into()],
     );
