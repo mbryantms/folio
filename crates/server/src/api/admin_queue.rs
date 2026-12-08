@@ -13,7 +13,6 @@ use std::str::FromStr;
 
 use apalis::prelude::{FetchById, TaskId, TaskSink};
 use axum::{Extension, Json, extract::Query, http::StatusCode, response::IntoResponse};
-use redis::AsyncCommands;
 use redis::aio::ConnectionManager;
 use serde::{Deserialize, Serialize};
 use utoipa_axum::router::OpenApiRouter;
@@ -680,9 +679,10 @@ async fn dead_meta(
 
 /// Read one page of a queue's dead set, newest-killed first. Type-erased: the
 /// payload is the stored args as opaque JSON, so no per-queue code is needed
-/// to list any of the queues. The dead set is unordered (a SET), so the page
-/// is cut after sorting every member by its `done_at`; dead sets are small by
-/// construction (an operator either retries or purges them).
+/// to list any of the queues. The dead key may be a SET or a ZSET
+/// ([`crate::jobs::dead_set`]), so the page is cut after sorting every member
+/// by its `done_at`; dead sets are small by construction (an operator either
+/// retries or purges them).
 async fn list_dead(
     app: &AppState,
     keys: &DeadKeys,
@@ -690,7 +690,7 @@ async fn list_dead(
     limit: i64,
 ) -> redis::RedisResult<(Vec<DeadJob>, i64)> {
     let mut conn = app.jobs.redis.clone();
-    let ids: Vec<String> = conn.smembers(&keys.dead_set).await?;
+    let ids = crate::jobs::dead_set::members(&mut conn, &keys.dead_set).await?;
     let total = ids.len() as i64;
     if total == 0 || limit <= 0 {
         return Ok((Vec::new(), total));
@@ -746,7 +746,7 @@ async fn retry_one(app: &AppState, queue: &str, task_id: &str) -> anyhow::Result
         return Ok(false);
     };
     let mut conn = app.jobs.redis.clone();
-    let dead: bool = conn.sismember(&keys.dead_set, task_id).await?;
+    let dead = crate::jobs::dead_set::contains(&mut conn, &keys.dead_set, task_id).await?;
     if !dead {
         return Ok(false);
     }
@@ -788,9 +788,8 @@ async fn retry_one(app: &AppState, queue: &str, task_id: &str) -> anyhow::Result
     if !pushed {
         return Ok(false);
     }
+    crate::jobs::dead_set::remove(&mut conn, &keys.dead_set, task_id).await?;
     let _: () = redis::pipe()
-        .srem(&keys.dead_set, task_id)
-        .ignore()
         .hdel(&keys.data_hash, task_id)
         .ignore()
         .del(keys.meta_key(task_id))
@@ -804,7 +803,7 @@ async fn retry_one(app: &AppState, queue: &str, task_id: &str) -> anyhow::Result
 /// Returns the count removed.
 async fn purge_dead(app: &AppState, keys: &DeadKeys) -> redis::RedisResult<usize> {
     let mut conn = app.jobs.redis.clone();
-    let ids: Vec<String> = conn.smembers(&keys.dead_set).await?;
+    let ids = crate::jobs::dead_set::members(&mut conn, &keys.dead_set).await?;
     let n = ids.len();
     if n == 0 {
         return Ok(0);

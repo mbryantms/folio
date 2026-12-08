@@ -1349,16 +1349,15 @@ impl JobRuntime {
     /// to its `{queue}:dead` set after it exhausts [`JOB_MAX_ATTEMPTS`]; nothing
     /// surfaced these before, so a permanently-failing job vanished silently.
     ///
-    /// The dead set is a plain Redis SET in apalis-redis 1.0 (0.7 scored a
-    /// ZSET by kill time; the time now lives in `{queue}:meta:{id}`), so each
-    /// is counted with `SCARD`. The key is resolved from the storage's own
-    /// `Config::dead_jobs_set()` rather than hardcoded. Returns
-    /// `(queue_label, count)` for every queue.
+    /// The dead key is a SET or a ZSET depending on when it was created (see
+    /// [`dead_set`]), so each is counted through that module. The key is
+    /// resolved from the storage's own `Config::dead_jobs_set()` rather than
+    /// hardcoded. Returns `(queue_label, count)` for every queue.
     pub async fn dead_letter_counts(&self) -> redis::RedisResult<Vec<(&'static str, i64)>> {
         let mut conn = self.redis.clone();
         let mut out = Vec::with_capacity(QUEUE_COUNT);
         for (label, cfg) in self.queue_configs() {
-            let count: i64 = conn.scard(cfg.dead_jobs_set()).await?;
+            let count = dead_set::count(&mut conn, &cfg.dead_jobs_set()).await?;
             out.push((label, count));
         }
         Ok(out)
@@ -1575,6 +1574,95 @@ pub(crate) fn unix_now_secs() -> u64 {
 /// the `{queue}:workers` ZSET rather than a live `WorkerContext`.
 pub(crate) fn inflight_set_key(cfg: &RedisConfig, worker: &str) -> String {
     format!("{}:{worker}", cfg.inflight_jobs_set())
+}
+
+/// Reads and writes of a queue's dead key (`{queue}:dead`) that work
+/// whatever its Redis type.
+///
+/// apalis-redis 1.0 kept dead jobs in a plain SET. Since 1.2 its
+/// `handle_results.lua` (`add_terminal_state`) keeps whichever type the key
+/// already has but creates a *new* key as a ZSET scored by kill time. A
+/// queue that never had a dead job, or whose dead jobs an admin purged
+/// (which deletes the key), therefore gets a ZSET at its next kill, while
+/// older keys stay SETs. Calling `SCARD`/`SMEMBERS` on the ZSET failed with
+/// `WRONGTYPE` and took the whole Background work snapshot and the Failed
+/// jobs tab down with it (2026-12-08). Every access goes through one Lua
+/// script that branches on `TYPE`.
+pub mod dead_set {
+    use redis::aio::ConnectionManager;
+
+    const SCRIPT: &str = r#"
+local t = redis.call('TYPE', KEYS[1])
+if type(t) == 'table' then t = t['ok'] end
+local op = ARGV[1]
+if t == 'none' then
+    if op == 'members' then return {} end
+    return 0
+elseif t == 'zset' then
+    if op == 'count' then return redis.call('ZCARD', KEYS[1]) end
+    if op == 'members' then return redis.call('ZRANGE', KEYS[1], 0, -1) end
+    if op == 'contains' then
+        if redis.call('ZSCORE', KEYS[1], ARGV[2]) then return 1 end
+        return 0
+    end
+    if op == 'remove' then return redis.call('ZREM', KEYS[1], ARGV[2]) end
+elseif t == 'set' then
+    if op == 'count' then return redis.call('SCARD', KEYS[1]) end
+    if op == 'members' then return redis.call('SMEMBERS', KEYS[1]) end
+    if op == 'contains' then return redis.call('SISMEMBER', KEYS[1], ARGV[2]) end
+    if op == 'remove' then return redis.call('SREM', KEYS[1], ARGV[2]) end
+end
+return redis.error_reply('dead set ' .. KEYS[1] .. ': op ' .. op .. ' on type ' .. t)
+"#;
+
+    /// Hashed once; `invoke_async` runs it by SHA and loads it on a miss.
+    static DEAD_SET_SCRIPT: std::sync::LazyLock<redis::Script> =
+        std::sync::LazyLock::new(|| redis::Script::new(SCRIPT));
+
+    fn invoke(key: &str, op: &str, member: Option<&str>) -> redis::ScriptInvocation<'static> {
+        let mut inv = DEAD_SET_SCRIPT.key(key);
+        inv.arg(op);
+        if let Some(m) = member {
+            inv.arg(m);
+        }
+        inv
+    }
+
+    /// Number of dead jobs in `key` (0 when the key does not exist).
+    pub async fn count(conn: &mut ConnectionManager, key: &str) -> redis::RedisResult<i64> {
+        invoke(key, "count", None).invoke_async(conn).await
+    }
+
+    /// Every dead job id in `key`, in no particular order.
+    pub async fn members(
+        conn: &mut ConnectionManager,
+        key: &str,
+    ) -> redis::RedisResult<Vec<String>> {
+        invoke(key, "members", None).invoke_async(conn).await
+    }
+
+    /// Whether `task_id` is in `key`.
+    pub async fn contains(
+        conn: &mut ConnectionManager,
+        key: &str,
+        task_id: &str,
+    ) -> redis::RedisResult<bool> {
+        let n: i64 = invoke(key, "contains", Some(task_id))
+            .invoke_async(conn)
+            .await?;
+        Ok(n == 1)
+    }
+
+    /// Drop `task_id` from `key`; returns how many were removed (0 or 1).
+    pub async fn remove(
+        conn: &mut ConnectionManager,
+        key: &str,
+        task_id: &str,
+    ) -> redis::RedisResult<i64> {
+        invoke(key, "remove", Some(task_id))
+            .invoke_async(conn)
+            .await
+    }
 }
 
 /// SCAN + DEL every key matching `pattern`. Cursor-based (never `KEYS`) so it
