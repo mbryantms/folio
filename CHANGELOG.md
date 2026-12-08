@@ -13,6 +13,21 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.96.3](https://github.com/mbryantms/folio/compare/v0.96.2...v0.96.3) (2026-12-08)
+
+
+### Fixed
+
+* **admin:** Background work 500s on a ZSET dead key; keep live pages refreshing ([#1949](https://github.com/mbryantms/folio/issues/1949)) ([f26058e](https://github.com/mbryantms/folio/commit/f26058ee8f6a54c61ea821031c5b8f582b2b9a19))
+* **metrics:** record process gauges through our own metrics crate ([#1950](https://github.com/mbryantms/folio/issues/1950)) ([2580356](https://github.com/mbryantms/folio/commit/2580356bdfd1f57223a361879ae8f63dc8132390))
+
+
+### Dependencies
+
+* update dependency @tanstack/react-query to v5.108.5 ([#1948](https://github.com/mbryantms/folio/issues/1948)) ([c0c3fd8](https://github.com/mbryantms/folio/commit/c0c3fd8a661bb82e1380876383a59fdd18effdcd))
+* update dependency lucide-react to v1.88.0 ([#1945](https://github.com/mbryantms/folio/issues/1945)) ([d27c97d](https://github.com/mbryantms/folio/commit/d27c97da8c95e8dd78c9cfddc3e5d135a0c5da49))
+* update redis:8-alpine docker digest to 87c6160 ([#1947](https://github.com/mbryantms/folio/issues/1947)) ([f002145](https://github.com/mbryantms/folio/commit/f002145f3e27ccd7d3ec16d71ccab9d230fdbae7))
+
 ## [0.96.2](https://github.com/mbryantms/folio/compare/v0.96.1...v0.96.2) (2026-12-08)
 
 
