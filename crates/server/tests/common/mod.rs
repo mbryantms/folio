@@ -1169,7 +1169,7 @@ impl TestApp {
             db,
             secrets,
             prometheus_handle(),
-            metrics_process::Collector::new("folio_"),
+            server::observability::ProcessMetrics::new("folio_"),
             LogRingBuffer::default(),
             log_reload,
             jobs,

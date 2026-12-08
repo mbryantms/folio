@@ -65,7 +65,7 @@ pub struct Inner {
     pub prometheus: PrometheusHandle,
     /// Process/runtime gauge sampler (`folio_process_*`). The `/metrics`
     /// handler calls `.collect()` per scrape before rendering.
-    pub process_metrics: metrics_process::Collector,
+    pub process_metrics: crate::observability::ProcessMetrics,
     /// In-process structured-log ring buffer (M6d). Source for
     /// `GET /admin/logs`. Always populated regardless of OTLP routing.
     pub log_buffer: LogRingBuffer,
@@ -192,7 +192,7 @@ impl AppState {
         db: DatabaseConnection,
         secrets: Secrets,
         prometheus: PrometheusHandle,
-        process_metrics: metrics_process::Collector,
+        process_metrics: crate::observability::ProcessMetrics,
         log_buffer: LogRingBuffer,
         log_reload: LogReloadHandle,
         jobs: JobRuntime,
