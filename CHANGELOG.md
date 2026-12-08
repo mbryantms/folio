@@ -13,6 +13,72 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.96.2](https://github.com/mbryantms/folio/compare/v0.96.1...v0.96.2) (2026-12-08)
+
+
+### Fixed
+
+* **web:** read the Next 16.5 client-reference manifest in the bundle gate ([#1938](https://github.com/mbryantms/folio/issues/1938)) ([be5bd18](https://github.com/mbryantms/folio/commit/be5bd188192d360a18f94b275b976e8766792387))
+
+
+### Dependencies
+
+* lock file maintenance ([#1932](https://github.com/mbryantms/folio/issues/1932)) ([9de3ff7](https://github.com/mbryantms/folio/commit/9de3ff7c46ce999675cb59f72ce02b9742361f9a))
+* lock file maintenance ([#1934](https://github.com/mbryantms/folio/issues/1934)) ([a6f2f60](https://github.com/mbryantms/folio/commit/a6f2f605a4ce3477139521f75adce338d86aab5c))
+* lock file maintenance ([#1935](https://github.com/mbryantms/folio/issues/1935)) ([c45b6c4](https://github.com/mbryantms/folio/commit/c45b6c4cbf4411b98c8175c793734486ac558661))
+* update actions/setup-node digest to 8fccf15 ([#1915](https://github.com/mbryantms/folio/issues/1915)) ([7dcc7de](https://github.com/mbryantms/folio/commit/7dcc7dee6769b37f571afdb8c4dbdd5ce365fe6a))
+* update alpine:3 docker digest to 6944791 ([#1933](https://github.com/mbryantms/folio/issues/1933)) ([e4fa70b](https://github.com/mbryantms/folio/commit/e4fa70b39c6742a947a587671cd0ff3d1a13744d))
+* update dependency @hookform/resolvers to v7.0.10 ([#1896](https://github.com/mbryantms/folio/issues/1896)) ([d488865](https://github.com/mbryantms/folio/commit/d4888650a05510bf10dcee09dc061df0f9e97127))
+* update dependency @hookform/resolvers to v7.0.12 ([#1944](https://github.com/mbryantms/folio/issues/1944)) ([df5e6af](https://github.com/mbryantms/folio/commit/df5e6af609a02a5721ba89fc051c06f3f27b5c32))
+* update dependency @next/eslint-plugin-next to v16.5.0 ([#1919](https://github.com/mbryantms/folio/issues/1919)) ([3805fe8](https://github.com/mbryantms/folio/commit/3805fe81fa6973d7f4c66ddff2ed5740f981a6b6))
+* update dependency @playwright/test to v1.65.2 ([#1913](https://github.com/mbryantms/folio/issues/1913)) ([40a1fbb](https://github.com/mbryantms/folio/commit/40a1fbbbc3fba89e3e0d424d0da8280b2b31b451))
+* update dependency @scalar/api-reference-react to v0.9.100 ([#1911](https://github.com/mbryantms/folio/issues/1911)) ([aa8a514](https://github.com/mbryantms/folio/commit/aa8a514ad3dd9e5b6911c6f02c1e088552436f2a))
+* update dependency @scalar/api-reference-react to v0.9.101 ([#1924](https://github.com/mbryantms/folio/issues/1924)) ([682d685](https://github.com/mbryantms/folio/commit/682d685f94d1492d06fc1d2fc3161b36dd009f23))
+* update dependency @scalar/api-reference-react to v0.9.99 ([#1902](https://github.com/mbryantms/folio/issues/1902)) ([7877948](https://github.com/mbryantms/folio/commit/787794818b25bc568af4dad08fb1d286c9f40e9e))
+* update dependency @tanstack/react-virtual to v3.14.29 ([#1891](https://github.com/mbryantms/folio/issues/1891)) ([e570a7a](https://github.com/mbryantms/folio/commit/e570a7ae372dee0e43a360bfb9e81b627f98d10c))
+* update dependency @tanstack/react-virtual to v3.14.30 ([#1900](https://github.com/mbryantms/folio/issues/1900)) ([96332d6](https://github.com/mbryantms/folio/commit/96332d6c95c62094479c7b08e68c7a7042a6cb91))
+* update dependency @tanstack/react-virtual to v3.14.31 ([#1901](https://github.com/mbryantms/folio/issues/1901)) ([036ff42](https://github.com/mbryantms/folio/commit/036ff426ac3d40e0a10355e75189fd10722a0ef1))
+* update dependency @tanstack/react-virtual to v3.14.32 ([#1925](https://github.com/mbryantms/folio/issues/1925)) ([7a624b9](https://github.com/mbryantms/folio/commit/7a624b9ca8ca0bd413dbd8b55c7fc2f1043bb712))
+* update dependency brace-expansion@&gt;=5.0.0 &lt;5.0.9 to v5.1.1 ([#1898](https://github.com/mbryantms/folio/issues/1898)) ([aab03b6](https://github.com/mbryantms/folio/commit/aab03b6c8e97f78ccd0dc41bed167fbd6b32c814))
+* update dependency brace-expansion@&gt;=5.0.0 &lt;5.0.9 to v5.1.2 ([#1899](https://github.com/mbryantms/folio/issues/1899)) ([05b6e8e](https://github.com/mbryantms/folio/commit/05b6e8e46878d959eded1d45a83d3a48eb505803))
+* update dependency cronstrue to v3.53.0 ([#1903](https://github.com/mbryantms/folio/issues/1903)) ([06ed931](https://github.com/mbryantms/folio/commit/06ed931a2aff5e9f29964fd013725a5d24b0078a))
+* update dependency cronstrue to v3.54.0 ([#1912](https://github.com/mbryantms/folio/issues/1912)) ([eb04152](https://github.com/mbryantms/folio/commit/eb04152c4be6fa209b0cb8b1cbf8ecd284028aec))
+* update dependency cronstrue to v3.55.0 ([#1926](https://github.com/mbryantms/folio/issues/1926)) ([727fd60](https://github.com/mbryantms/folio/commit/727fd603c8bea918000a67a8a4505ac164f246ac))
+* update dependency cronstrue to v3.56.0 ([#1927](https://github.com/mbryantms/folio/issues/1927)) ([e850cb4](https://github.com/mbryantms/folio/commit/e850cb452abdda573a9a600b81e468bd1563cc15))
+* update dependency cronstrue to v3.57.0 ([#1928](https://github.com/mbryantms/folio/issues/1928)) ([afb512a](https://github.com/mbryantms/folio/commit/afb512aa78b73f9278b48fb9954d0804954c2af0))
+* update dependency cronstrue to v3.59.0 ([#1929](https://github.com/mbryantms/folio/issues/1929)) ([ba3ba3b](https://github.com/mbryantms/folio/commit/ba3ba3bfc5fe34734b1135f804e00bab1326bc7b))
+* update dependency eslint-config-next to v16.5.0 ([#1920](https://github.com/mbryantms/folio/issues/1920)) ([5e4308b](https://github.com/mbryantms/folio/commit/5e4308b615959baf89446581c108cd80cc653248))
+* update dependency glob@&gt;=9.0.0 &lt;14.0.2 to v14.0.7 ([#1893](https://github.com/mbryantms/folio/issues/1893)) ([29ca17b](https://github.com/mbryantms/folio/commit/29ca17bfca4b34f905403a23dd93d7e309f93582))
+* update dependency lucide-react to v1.84.0 ([#1889](https://github.com/mbryantms/folio/issues/1889)) ([949a9ed](https://github.com/mbryantms/folio/commit/949a9ed33f029d33a10a19b54329a2400f76dd6b))
+* update dependency lucide-react to v1.85.0 ([#1910](https://github.com/mbryantms/folio/issues/1910)) ([f8e7dd6](https://github.com/mbryantms/folio/commit/f8e7dd6cd6ab611e7599a5e9bd745689374659b6))
+* update dependency lucide-react to v1.86.0 ([#1916](https://github.com/mbryantms/folio/issues/1916)) ([48bfeae](https://github.com/mbryantms/folio/commit/48bfeae7859513cd8982d09a78e8bd25109c5b6e))
+* update dependency lucide-react to v1.87.0 ([#1922](https://github.com/mbryantms/folio/issues/1922)) ([f60f55c](https://github.com/mbryantms/folio/commit/f60f55cabe6bb583560bcbd924b2b31ccf6b7847))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.10 ([#1907](https://github.com/mbryantms/folio/issues/1907)) ([49106ac](https://github.com/mbryantms/folio/commit/49106ac8728d00f1c8dc75cb56110022e3a823e0))
+* update dependency next to v16.5.0 ([#1921](https://github.com/mbryantms/folio/issues/1921)) ([47fa013](https://github.com/mbryantms/folio/commit/47fa0139455a64f538a08271a8f3a06c24e875b1))
+* update dependency next-intl to v4.16.3 ([#1923](https://github.com/mbryantms/folio/issues/1923)) ([1742d05](https://github.com/mbryantms/folio/commit/1742d05c9f3e1e24d30abcab15ef941668eb1a5c))
+* update dependency oasdiff/oasdiff to v1.42.0 ([#1943](https://github.com/mbryantms/folio/issues/1943)) ([79c3c87](https://github.com/mbryantms/folio/commit/79c3c876de5be06c3e351264b54c58c54092bf69))
+* update dependency pnpm to v12.25.0 ([#1894](https://github.com/mbryantms/folio/issues/1894)) ([6a4de86](https://github.com/mbryantms/folio/commit/6a4de86c77f6de6d711215c658119bf7e472b3f2))
+* update dependency pnpm to v12.25.1 ([#1895](https://github.com/mbryantms/folio/issues/1895)) ([dffa168](https://github.com/mbryantms/folio/commit/dffa16807738ae045c8ef399a129d0671cb854bd))
+* update dependency pnpm to v12.26.0 ([#1914](https://github.com/mbryantms/folio/issues/1914)) ([83c5c81](https://github.com/mbryantms/folio/commit/83c5c813fe0039b210b15752b0bf1ab00422b138))
+* update dependency radix-ui to v1.8.2 ([#1942](https://github.com/mbryantms/folio/issues/1942)) ([3664158](https://github.com/mbryantms/folio/commit/366415852a7ff0b379b3b75ff96273d6fe756069))
+* update dependency recharts to v3.11.3 ([#1892](https://github.com/mbryantms/folio/issues/1892)) ([8b64f10](https://github.com/mbryantms/folio/commit/8b64f106bfc4c8d325cae8d17a37ea28be0299a3))
+* update dependency undici@&gt;=7.0.0 &lt;7.29.2 to v7.30.3 ([#1917](https://github.com/mbryantms/folio/issues/1917)) ([7207dfd](https://github.com/mbryantms/folio/commit/7207dfdba32527164374b7e364c2b7cf30ce2577))
+* update dependency undici@&gt;=7.0.0 &lt;7.29.2 to v7.30.4 ([#1936](https://github.com/mbryantms/folio/issues/1936)) ([dd6e207](https://github.com/mbryantms/folio/commit/dd6e207b1f89d9d44c8adb4ced4faf917015c4dd))
+* update dependency undici@&gt;=7.0.0 &lt;7.29.2 to v7.30.5 ([#1937](https://github.com/mbryantms/folio/issues/1937)) ([1e445f2](https://github.com/mbryantms/folio/commit/1e445f2cde6dd4766a00a72a72842f97cd02b2f5))
+* update gcr.io image digests ([#1930](https://github.com/mbryantms/folio/issues/1930)) ([4e32015](https://github.com/mbryantms/folio/commit/4e32015027bdfce86b06637c69ddef6f87b3c109))
+* update node.js to c54438b ([#1909](https://github.com/mbryantms/folio/issues/1909)) ([2a29111](https://github.com/mbryantms/folio/commit/2a29111f948fd41a8503ed151979a378d02b708f))
+* update rust crate blake3 to v1.8.9 ([#1854](https://github.com/mbryantms/folio/issues/1854)) ([c0374b4](https://github.com/mbryantms/folio/commit/c0374b49f733c5dae3f2b93d0ff1241163f77d13))
+* update rust crate lettre to v0.11.25 ([#1918](https://github.com/mbryantms/folio/issues/1918)) ([6862d17](https://github.com/mbryantms/folio/commit/6862d17e9525f7c954efc54617a8df16021ffe90))
+* update rust crate sha2 to v0.11.3 ([#1904](https://github.com/mbryantms/folio/issues/1904)) ([5b1bc94](https://github.com/mbryantms/folio/commit/5b1bc94cbad3740e90ea5f5b215ed6db46577e8d))
+* update rust:1-slim-trixie docker digest to 391b75c ([#1908](https://github.com/mbryantms/folio/issues/1908)) ([5581609](https://github.com/mbryantms/folio/commit/55816092c98cb20f8af91f2c2e4f4cc997a895bc))
+* update softprops/action-gh-release digest to 88b7839 ([#1897](https://github.com/mbryantms/folio/issues/1897)) ([26d9dc1](https://github.com/mbryantms/folio/commit/26d9dc17179c7779d512dcaae4d99b89a63e46ee))
+* update web-dev-tooling (weekly) ([#1931](https://github.com/mbryantms/folio/issues/1931)) ([d6fbfbb](https://github.com/mbryantms/folio/commit/d6fbfbbf977005a55813b37b79ec78c6b01cc2f6))
+
+
+### Build & CI
+
+* **deps:** drop stale RUSTSEC-2026-0459 ignore; group the metrics crates ([#1939](https://github.com/mbryantms/folio/issues/1939)) ([be77749](https://github.com/mbryantms/folio/commit/be77749a4884ffb948f56d79d3b8284a2218327a))
+
 ## [0.96.1](https://github.com/mbryantms/folio/compare/v0.96.0...v0.96.1) (2026-12-01)
 
 
