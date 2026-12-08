@@ -416,9 +416,121 @@ pub struct ObservabilityHandles {
     pub prometheus: PrometheusHandle,
     /// Process/runtime gauge sampler (`folio_process_*`). `collect()` is
     /// called per scrape by the `/metrics` handler so values are fresh.
-    pub process: metrics_process::Collector,
+    pub process: ProcessMetrics,
     pub log_buffer: LogRingBuffer,
     pub log_reload: LogReloadHandle,
+}
+
+/// Process/runtime gauges (`{prefix}process_*`: CPU seconds, RSS, virtual
+/// memory, FDs, threads, start time) in the Prometheus client-library
+/// naming.
+///
+/// The OS sampling is `metrics_process::collector::collect()`, which returns
+/// plain numbers; the recording is ours, through the workspace `metrics`
+/// crate. `metrics_process::Collector` would record through the `metrics`
+/// version *it* depends on: when that differs from the one the Prometheus
+/// recorder is installed on (metrics 0.25 vs metrics-process 2.4's 0.24,
+/// Renovate #1940) every `folio_process_*` series silently vanishes from
+/// `/metrics`. The crate is pulled with `default-features = false`, which
+/// drops its `metrics` dependency altogether.
+#[derive(Clone)]
+pub struct ProcessMetrics {
+    cpu_seconds_total: String,
+    open_fds: String,
+    max_fds: String,
+    virtual_memory_bytes: String,
+    virtual_memory_max_bytes: String,
+    resident_memory_bytes: String,
+    start_time_seconds: String,
+    threads: String,
+}
+
+impl ProcessMetrics {
+    pub fn new(prefix: &str) -> Self {
+        let name = |n: &str| format!("{prefix}process_{n}");
+        Self {
+            cpu_seconds_total: name("cpu_seconds_total"),
+            open_fds: name("open_fds"),
+            max_fds: name("max_fds"),
+            virtual_memory_bytes: name("virtual_memory_bytes"),
+            virtual_memory_max_bytes: name("virtual_memory_max_bytes"),
+            resident_memory_bytes: name("resident_memory_bytes"),
+            start_time_seconds: name("start_time_seconds"),
+            threads: name("threads"),
+        }
+    }
+
+    /// Register the descriptions with the installed recorder.
+    pub fn describe(&self) {
+        use metrics::{Unit, describe_counter, describe_gauge};
+        describe_counter!(
+            self.cpu_seconds_total.clone(),
+            Unit::Seconds,
+            "Total user and system CPU time spent in seconds."
+        );
+        describe_gauge!(
+            self.open_fds.clone(),
+            Unit::Count,
+            "Number of open file descriptors."
+        );
+        describe_gauge!(
+            self.max_fds.clone(),
+            Unit::Count,
+            "Maximum number of open file descriptors."
+        );
+        describe_gauge!(
+            self.virtual_memory_bytes.clone(),
+            Unit::Bytes,
+            "Virtual memory size in bytes."
+        );
+        describe_gauge!(
+            self.virtual_memory_max_bytes.clone(),
+            Unit::Bytes,
+            "Maximum amount of virtual memory available in bytes."
+        );
+        describe_gauge!(
+            self.resident_memory_bytes.clone(),
+            Unit::Bytes,
+            "Resident memory size in bytes."
+        );
+        describe_gauge!(
+            self.start_time_seconds.clone(),
+            Unit::Seconds,
+            "Start time of the process since unix epoch in seconds."
+        );
+        describe_gauge!(
+            self.threads.clone(),
+            Unit::Count,
+            "Number of OS threads in the process."
+        );
+    }
+
+    /// Sample the process now and record every value the OS reported.
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss
+    )]
+    pub fn collect(&self) {
+        let m = metrics_process::collector::collect();
+        if let Some(v) = m.cpu_seconds_total {
+            metrics::counter!(self.cpu_seconds_total.clone()).absolute(v as u64);
+        }
+        let gauges = [
+            (&self.open_fds, m.open_fds),
+            (&self.max_fds, m.max_fds),
+            (&self.virtual_memory_bytes, m.virtual_memory_bytes),
+            (&self.virtual_memory_max_bytes, m.virtual_memory_max_bytes),
+            (&self.resident_memory_bytes, m.resident_memory_bytes),
+            (&self.start_time_seconds, m.start_time_seconds),
+            (&self.threads, m.threads),
+        ];
+        for (name, value) in gauges {
+            if let Some(v) = value {
+                metrics::gauge!(name.clone()).set(v as f64);
+            }
+        }
+    }
 }
 
 /// Render an error for logging with the obvious secret-bearing substrings
@@ -656,7 +768,7 @@ pub fn init(cfg: &Config) -> anyhow::Result<ObservabilityHandles> {
     // Process/runtime gauges under `folio_process_*` (CPU, RSS, FDs,
     // threads). `describe()` registers them against the recorder now; the
     // `/metrics` handler calls `collect()` on each scrape.
-    let process = metrics_process::Collector::new("folio_");
+    let process = ProcessMetrics::new("folio_");
     process.describe();
 
     Ok(ObservabilityHandles {
@@ -670,6 +782,31 @@ pub fn init(cfg: &Config) -> anyhow::Result<ObservabilityHandles> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The process sampler records through *our* `metrics` crate, so its
+    /// series reach the Prometheus recorder whatever `metrics` version
+    /// `metrics-process` was built against (Renovate #1940 lost them all).
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn process_metrics_reach_the_installed_recorder() {
+        let recorder = PrometheusBuilder::new().build_recorder();
+        let handle = recorder.handle();
+        metrics::with_local_recorder(&recorder, || {
+            let process = ProcessMetrics::new("folio_");
+            process.describe();
+            process.collect();
+        });
+        let out = handle.render();
+        for family in [
+            "folio_process_cpu_seconds_total",
+            "folio_process_resident_memory_bytes",
+            "folio_process_open_fds",
+            "folio_process_threads",
+            "folio_process_start_time_seconds",
+        ] {
+            assert!(out.contains(family), "missing {family}:\n{out}");
+        }
+    }
 
     /// Many histogram observations still render as one bounded set of
     /// buckets, with upkeep run in between, as the upkeep task does.
