@@ -58,7 +58,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@next/eslint-plugin-next": "16.5.0",
+    "@next/eslint-plugin-next": "16.5.1",
     "@playwright/test": "1.65.2",
     "@serwist/cli": "9.6.0",
     "@tailwindcss/postcss": "4.3.5",
