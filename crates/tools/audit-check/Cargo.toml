@@ -16,7 +16,7 @@ path = "src/main.rs"
 # `file:line:fn` error hints.
 proc-macro2 = { version = "1", features = ["span-locations"] }
 syn = { version = "3", features = ["full", "visit", "extra-traits"] }
-walkdir = "2"
+walkdir = "3"
 
 # `proc-macro2` is never named in our source — it is depended on purely to turn
 # on `span-locations` for the copy `syn` resolves to. `cargo machete` therefore
