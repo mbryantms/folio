@@ -31,13 +31,18 @@ export async function expectNoAxeViolations(
 ): Promise<void> {
   // Let entry transitions (popover / dialog fade + zoom, tab slide) finish:
   // axe reads computed colours, and a half-faded element reports a
-  // contrast that never exists at rest.
+  // contrast that never exists at rest. Only an animation on the document
+  // timeline ever finishes by waiting: one driven by a scroll or view
+  // timeline (`animation-timeline: scroll()`) reports "running" for as
+  // long as its element exists and moves only when something scrolls, so
+  // it is at rest already.
   await page.waitForFunction(() =>
     document
       .getAnimations()
       .every(
         (a) =>
           a.playState !== "running" ||
+          a.timeline !== document.timeline ||
           a.effect?.getTiming().iterations === Infinity,
       ),
   );
