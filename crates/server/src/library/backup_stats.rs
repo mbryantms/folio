@@ -79,7 +79,15 @@ pub fn for_each_backup(root: &Path, mut f: impl FnMut(&walkdir::DirEntry, &std::
         if !crate::archive_rewrite::is_backup_name(&entry.file_name().to_string_lossy()) {
             continue;
         }
-        let Ok(meta) = entry.metadata() else { continue };
+        // walkdir 3 returns its own `Metadata`, which cannot become the
+        // std type the callers and `backup_made_at` read. The walk follows
+        // no link, so `entry.metadata()` was this same `lstat` by path.
+        let Ok(meta) = std::fs::symlink_metadata(entry.path()) else {
+            continue;
+        };
+        if !meta.file_type().is_file() {
+            continue;
+        }
         f(&entry, &meta);
     }
 }
