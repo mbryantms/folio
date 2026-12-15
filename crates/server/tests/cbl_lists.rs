@@ -628,7 +628,13 @@ async fn an_unchanged_list_with_a_repeated_entry_reports_no_updates() {
     assert_eq!(refresh_row.reordered_count, 0, "{refresh_row:#?}");
     assert_eq!(
         refresh_row.diff_summary,
-        Some(serde_json::json!({ "added": [], "removed": [], "reordered": [] })),
+        Some(serde_json::json!({
+            "added": [],
+            "removed": [],
+            "reordered": [],
+            "links_lost": 0,
+            "links_restored": 0,
+        })),
     );
 }
 
