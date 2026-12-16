@@ -488,6 +488,340 @@ async fn manual_match_overrides_survive_refresh() {
     );
 }
 
+// ───────── repeated entries: one series, number, volume and year more than once ─────────
+
+fn cbl_of(name: &str, books: &[&str]) -> String {
+    format!(
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<ReadingList><Name>{name}</Name><Books>\n{}\n</Books></ReadingList>",
+        books.join("\n")
+    )
+}
+
+/// A book no seeded series matches: it stays `missing` unless matched by
+/// hand.
+const NOWHERE_1: &str = r#"<Book Series="Nowhere" Number="1" Volume="2020" Year="2020" />"#;
+const INVINCIBLE_1: &str = r#"<Book Series="Invincible" Number="1" Volume="2003" Year="2003" />"#;
+const INVINCIBLE_2: &str = r#"<Book Series="Invincible" Number="2" Volume="2003" Year="2003" />"#;
+
+/// A reading order that visits `Nowhere #1` three times, at positions 0, 2
+/// and 4.
+fn repeats_cbl() -> String {
+    cbl_of(
+        "Repeats",
+        &[NOWHERE_1, INVINCIBLE_1, NOWHERE_1, INVINCIBLE_2, NOWHERE_1],
+    )
+}
+
+async fn post_list(
+    app: &TestApp,
+    auth: &Authed,
+    list_id: &str,
+    action: &str,
+) -> (StatusCode, serde_json::Value) {
+    http(
+        app,
+        Method::POST,
+        &format!("/api/me/cbl-lists/{list_id}/{action}"),
+        Some(auth),
+        None,
+    )
+    .await
+}
+
+/// `[added, removed, reordered, rematched]` of a check item or a refresh
+/// summary.
+fn change_counts(v: &serde_json::Value) -> [i64; 4] {
+    ["added", "removed", "reordered", "rematched"]
+        .map(|k| v[k].as_i64().unwrap_or_else(|| panic!("{k}: {v:#?}")))
+}
+
+/// `(match_status, matched_issue_id)` of every entry, in position order.
+async fn matches_in_order(
+    db: &sea_orm::DatabaseConnection,
+    list_id: &str,
+) -> Vec<(String, Option<String>)> {
+    let mut entries = cbl_entry::Entity::find()
+        .filter(cbl_entry::Column::CblListId.eq(Uuid::parse_str(list_id).unwrap()))
+        .all(db)
+        .await
+        .unwrap();
+    entries.sort_by_key(|e| e.position);
+    entries
+        .into_iter()
+        .map(|e| (e.match_status, e.matched_issue_id))
+        .collect()
+}
+
+async fn seeded_invincible(db: &sea_orm::DatabaseConnection, number: u8) -> String {
+    entity::issue::Entity::find()
+        .filter(entity::issue::Column::Slug.eq(format!("invincible-{number}")))
+        .one(db)
+        .await
+        .unwrap()
+        .unwrap_or_else(|| panic!("seeded Invincible #{number}"))
+        .id
+}
+
+async fn match_by_hand(app: &TestApp, auth: &Authed, list_id: &str, position: i64, issue: &str) {
+    let entry_id = entry_id_at(app, auth, list_id, position).await;
+    let (status, body) = http(
+        app,
+        Method::POST,
+        &format!("/api/me/cbl-lists/{list_id}/entries/{entry_id}/match"),
+        Some(auth),
+        Some(serde_json::json!({ "issue_id": issue })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body:#?}");
+}
+
+/// A list in which one book appears more than once has no updates while
+/// its content is unchanged: check and check-all report nothing, and a
+/// refresh records no reorder.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_unchanged_list_with_a_repeated_entry_reports_no_updates() {
+    let app = TestApp::spawn().await;
+    let auth = register(&app, "repeats@example.com").await;
+    let _lib = seed_matchable_issues(&app).await;
+    let (status, view) = upload_cbl(&app, &auth, "repeats.cbl", repeats_cbl().as_bytes()).await;
+    assert_eq!(status, StatusCode::CREATED, "{view:#?}");
+    assert_eq!(view["stats"]["total"].as_i64(), Some(5), "{view:#?}");
+    let list_id = view["id"].as_str().unwrap().to_owned();
+
+    let (status, item) = post_list(&app, &auth, &list_id, "check").await;
+    assert_eq!(status, StatusCode::OK, "{item:#?}");
+    assert_eq!(change_counts(&item), [0, 0, 0, 0], "{item:#?}");
+    assert_eq!(item["upstream_changed"], false, "{item:#?}");
+    assert_eq!(item["changed"], false, "{item:#?}");
+
+    let (status, body) = http(
+        &app,
+        Method::POST,
+        "/api/me/cbl-lists/check-all",
+        Some(&auth),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body:#?}");
+    assert_eq!(bulk_item(&body, &list_id)["changed"], false, "{body:#?}");
+    assert_eq!(body["changed_count"].as_i64(), Some(0), "{body:#?}");
+
+    let (status, summary) = post_list(&app, &auth, &list_id, "refresh").await;
+    assert_eq!(status, StatusCode::OK, "{summary:#?}");
+    assert_eq!(change_counts(&summary), [0, 0, 0, 0], "{summary:#?}");
+    assert_eq!(summary["upstream_changed"], false, "{summary:#?}");
+
+    // The import row and the refresh row; the refresh row is empty.
+    let db = Database::connect(&app.db_url).await.unwrap();
+    let rows = cbl_refresh_log::Entity::find()
+        .filter(cbl_refresh_log::Column::CblListId.eq(Uuid::parse_str(&list_id).unwrap()))
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 2, "{rows:#?}");
+    let refresh_row = rows
+        .iter()
+        .find(|r| r.added_count == 0)
+        .unwrap_or_else(|| panic!("a refresh row with nothing added: {rows:#?}"));
+    assert!(!refresh_row.upstream_changed, "{refresh_row:#?}");
+    assert_eq!(refresh_row.removed_count, 0, "{refresh_row:#?}");
+    assert_eq!(refresh_row.reordered_count, 0, "{refresh_row:#?}");
+    assert_eq!(
+        refresh_row.diff_summary,
+        Some(serde_json::json!({
+            "added": [],
+            "removed": [],
+            "reordered": [],
+            "links_lost": 0,
+            "links_restored": 0,
+        })),
+    );
+}
+
+/// Two copies of one book can resolve differently, because the external
+/// ids on a `<Book>` are not part of what makes it the same book. The copy
+/// that is already matched is not counted as newly matched on every check.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn copies_that_match_differently_are_not_newly_matched_on_each_check() {
+    let app = TestApp::spawn().await;
+    let auth = register(&app, "repeats-ids@example.com").await;
+    let _lib = seed_matchable_issues(&app).await;
+    // The first copy carries the ComicVine id of the seeded Invincible #1.
+    let with_id = r#"<Book Series="Nowhere" Number="1" Volume="2020" Year="2020">
+<Database Name="cv" Series="17993" Issue="105347" />
+</Book>"#;
+    let xml = cbl_of("Repeats with ids", &[with_id, NOWHERE_1]);
+    let (status, view) = upload_cbl(&app, &auth, "repeats-ids.cbl", xml.as_bytes()).await;
+    assert_eq!(status, StatusCode::CREATED, "{view:#?}");
+    let list_id = view["id"].as_str().unwrap().to_owned();
+    let db = Database::connect(&app.db_url).await.unwrap();
+    let stored = matches_in_order(&db, &list_id).await;
+    assert_eq!(
+        stored,
+        vec![
+            ("matched".to_owned(), Some(seeded_invincible(&db, 1).await)),
+            ("missing".to_owned(), None),
+        ]
+    );
+
+    let (status, item) = post_list(&app, &auth, &list_id, "check").await;
+    assert_eq!(status, StatusCode::OK, "{item:#?}");
+    assert_eq!(change_counts(&item), [0, 0, 0, 0], "{item:#?}");
+    assert_eq!(item["changed"], false, "{item:#?}");
+
+    let (status, summary) = post_list(&app, &auth, &list_id, "refresh").await;
+    assert_eq!(status, StatusCode::OK, "{summary:#?}");
+    assert_eq!(change_counts(&summary), [0, 0, 0, 0], "{summary:#?}");
+    assert_eq!(matches_in_order(&db, &list_id).await, stored);
+}
+
+/// A real change to a repeated book is still reported, and as what it is:
+/// one more copy is one added, one fewer is one removed, a moved copy is a
+/// reorder.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn changes_to_a_repeated_entry_are_reported_as_added_removed_or_reordered() {
+    let app = TestApp::spawn().await;
+    let auth = register(&app, "repeats-changed@example.com").await;
+    let _lib = seed_matchable_issues(&app).await;
+    let (status, view) = upload_cbl(&app, &auth, "repeats.cbl", repeats_cbl().as_bytes()).await;
+    assert_eq!(status, StatusCode::CREATED, "{view:#?}");
+    let list_id = view["id"].as_str().unwrap().to_owned();
+    let db = Database::connect(&app.db_url).await.unwrap();
+    let url = format!("https://lists.example.test/{list_id}/repeats.cbl");
+    make_url_list(&db, Uuid::parse_str(&list_id).unwrap(), &url, None).await;
+
+    let cases: [(&str, &[&str], [i64; 4]); 4] = [
+        (
+            "the same content",
+            &[NOWHERE_1, INVINCIBLE_1, NOWHERE_1, INVINCIBLE_2, NOWHERE_1],
+            [0, 0, 0, 0],
+        ),
+        (
+            "a fourth copy at the end",
+            &[
+                NOWHERE_1,
+                INVINCIBLE_1,
+                NOWHERE_1,
+                INVINCIBLE_2,
+                NOWHERE_1,
+                NOWHERE_1,
+            ],
+            [1, 0, 0, 0],
+        ),
+        (
+            "the last copy gone",
+            &[NOWHERE_1, INVINCIBLE_1, NOWHERE_1, INVINCIBLE_2],
+            [0, 1, 0, 0],
+        ),
+        (
+            // The third copy and Invincible #2 trade places.
+            "the last copy moved up",
+            &[NOWHERE_1, INVINCIBLE_1, NOWHERE_1, NOWHERE_1, INVINCIBLE_2],
+            [0, 0, 2, 0],
+        ),
+    ];
+    for (what, books, expected) in cases {
+        let changed = expected != [0, 0, 0, 0];
+        stub_source_for_tests(
+            &url,
+            TestSource::Body(cbl_of("Repeats", books).into_bytes()),
+        );
+        let (status, item) = post_list(&app, &auth, &list_id, "check").await;
+        assert_eq!(status, StatusCode::OK, "{what}: {item:#?}");
+        assert_eq!(change_counts(&item), expected, "{what}: {item:#?}");
+        assert_eq!(item["upstream_changed"], changed, "{what}: {item:#?}");
+        assert_eq!(item["changed"], changed, "{what}: {item:#?}");
+    }
+
+    // Applying the last case records where each moved entry was.
+    let (status, summary) = post_list(&app, &auth, &list_id, "refresh").await;
+    assert_eq!(status, StatusCode::OK, "{summary:#?}");
+    assert_eq!(change_counts(&summary), [0, 0, 2, 0], "{summary:#?}");
+    let rows = cbl_refresh_log::Entity::find()
+        .filter(cbl_refresh_log::Column::CblListId.eq(Uuid::parse_str(&list_id).unwrap()))
+        .filter(cbl_refresh_log::Column::ReorderedCount.gt(0))
+        .all(&db)
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 1, "{rows:#?}");
+    assert_eq!(
+        rows[0].diff_summary.as_ref().unwrap()["reordered"],
+        serde_json::json!([
+            { "position": 3, "previous_position": 4, "series": "Nowhere", "number": "1" },
+            { "position": 4, "previous_position": 3, "series": "Invincible", "number": "2" },
+        ]),
+    );
+}
+
+/// Each copy of a repeated book keeps its own match made by hand through a
+/// refresh: the copy that was never matched stays unmatched, and two copies
+/// matched to different issues keep them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn each_copy_of_a_repeated_entry_keeps_its_own_manual_match() {
+    let app = TestApp::spawn().await;
+    let auth = register(&app, "repeats-manual@example.com").await;
+    let _lib = seed_matchable_issues(&app).await;
+    let (status, view) = upload_cbl(&app, &auth, "repeats.cbl", repeats_cbl().as_bytes()).await;
+    assert_eq!(status, StatusCode::CREATED, "{view:#?}");
+    let list_id = view["id"].as_str().unwrap().to_owned();
+    let db = Database::connect(&app.db_url).await.unwrap();
+    let third = seeded_invincible(&db, 3).await;
+    let second = seeded_invincible(&db, 2).await;
+    match_by_hand(&app, &auth, &list_id, 0, &third).await;
+    match_by_hand(&app, &auth, &list_id, 4, &second).await;
+    let before = matches_in_order(&db, &list_id).await;
+    assert_eq!(before[0], ("manual".to_owned(), Some(third)));
+    assert_eq!(before[2], ("missing".to_owned(), None));
+    assert_eq!(before[4], ("manual".to_owned(), Some(second)));
+
+    let (status, item) = post_list(&app, &auth, &list_id, "check").await;
+    assert_eq!(status, StatusCode::OK, "{item:#?}");
+    assert_eq!(item["changed"], false, "{item:#?}");
+    let (status, summary) = post_list(&app, &auth, &list_id, "refresh").await;
+    assert_eq!(status, StatusCode::OK, "{summary:#?}");
+    assert_eq!(summary["manual"].as_i64(), Some(2), "{summary:#?}");
+    assert_eq!(matches_in_order(&db, &list_id).await, before);
+}
+
+/// When the source drops a copy of a repeated book, a match made by hand
+/// on the dropped copy moves to a remaining copy that has none, instead of
+/// being lost while the book is still in the list.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_manual_match_outlives_the_removal_of_its_copy() {
+    let app = TestApp::spawn().await;
+    let auth = register(&app, "repeats-dropped@example.com").await;
+    let _lib = seed_matchable_issues(&app).await;
+    let (status, view) = upload_cbl(&app, &auth, "repeats.cbl", repeats_cbl().as_bytes()).await;
+    assert_eq!(status, StatusCode::CREATED, "{view:#?}");
+    let list_id = view["id"].as_str().unwrap().to_owned();
+    let db = Database::connect(&app.db_url).await.unwrap();
+    let third = seeded_invincible(&db, 3).await;
+    // Only the last of the three copies is matched.
+    match_by_hand(&app, &auth, &list_id, 4, &third).await;
+
+    // The source now lists the book twice.
+    let url = format!("https://lists.example.test/{list_id}/repeats.cbl");
+    make_url_list(&db, Uuid::parse_str(&list_id).unwrap(), &url, None).await;
+    stub_source_for_tests(
+        &url,
+        TestSource::Body(
+            cbl_of(
+                "Repeats",
+                &[NOWHERE_1, INVINCIBLE_1, NOWHERE_1, INVINCIBLE_2],
+            )
+            .into_bytes(),
+        ),
+    );
+    let (status, summary) = post_list(&app, &auth, &list_id, "refresh").await;
+    assert_eq!(status, StatusCode::OK, "{summary:#?}");
+    assert_eq!(change_counts(&summary), [0, 1, 0, 0], "{summary:#?}");
+
+    let after = matches_in_order(&db, &list_id).await;
+    assert_eq!(after.len(), 4, "{after:#?}");
+    assert_eq!(after[0], ("manual".to_owned(), Some(third)), "{after:#?}");
+    assert_eq!(after[2], ("missing".to_owned(), None), "{after:#?}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn manual_match_increments_collection_count() {
     // Regression: pre-fix, `stats.matched` strictly counted rows with
