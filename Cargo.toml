@@ -247,7 +247,7 @@ ipnet = "2.10"
 # Drop worker; the watchdog closes the interrupted-run leak that otherwise
 # orphans every in-flight Postgres/Redis container. (SIGKILL still can't be
 # caught — nothing in-process can.)
-testcontainers = { version = "0.28", features = ["watchdog"] }
+testcontainers = { version = "0.29", features = ["watchdog"] }
 # No `testcontainers-modules`: the harness builds Postgres/Redis from
 # `GenericImage` directly (crates/server/tests/common/mod.rs). The modules
 # crate exact-tracks the testcontainers minor and lagged 0.28 by months
