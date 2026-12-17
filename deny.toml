@@ -45,13 +45,6 @@ ignore = [
     # it). Drop this entry once both move to 0.10 and `cargo tree -i
     # rsa@0.9.10` comes back empty.
     "RUSTSEC-2023-0071",
-    # `astral-tokio-tar` unmaintained (RUSTSEC-2026-0440, 2026-11-03): Astral
-    # ended the crate; no fixed version. Test-only: `testcontainers` 0.28
-    # (latest, dev-dependency of crates/server) uses it to pack the build
-    # context / copy files into containers, over our own harness inputs. It
-    # is not in the production binary. Delete when `cargo tree -i
-    # astral-tokio-tar` is empty (testcontainers moves to another tar crate).
-    "RUSTSEC-2026-0440",
     # `chrono` + `chrono-tz` unmaintained (RUSTSEC-2026-0543 / -0555,
     # 2026-09-14; chronotope/chrono#1768). Informational, no fixed version
     # and no vulnerability: the maintainers recommend `jiff` or `time`.
@@ -66,6 +59,8 @@ ignore = [
     # advisory lands — no upstream will ship a fix for it.
     "RUSTSEC-2026-0543",
     "RUSTSEC-2026-0555",
+    # Pruned 2026-12-17: RUSTSEC-2026-0440 (`astral-tokio-tar`) — testcontainers
+    # moved off it; it is no longer in Cargo.lock.
     # Pruned 2026-12-07: RUSTSEC-2026-0459 (bundled SQLite < 3.54 with a
     # mismatched `-wal` sibling). sqlx-sqlite now takes libsqlite3-sys 0.40,
     # past the 0.39 fix.

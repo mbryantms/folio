@@ -25,9 +25,6 @@ ignore = [
     # via openidconnect (public-key RS256 verify only) and jsonwebtoken
     # (we sign with Ed25519); deny.toml carries the full rationale.
     "RUSTSEC-2023-0071",
-    # `astral-tokio-tar` unmaintained: test-only, via testcontainers 0.28
-    # (latest). deny.toml carries the full rationale.
-    "RUSTSEC-2026-0440",
     # `chrono` / `chrono-tz` unmaintained (informational, no fixed
     # version): sea-orm, sqlx, openidconnect, utoipa and
     # tokio-cron-scheduler all depend on it. deny.toml carries the full
