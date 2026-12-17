@@ -23,10 +23,6 @@ id = "RUSTSEC-2023-0071"
 reason = "`rsa 0.9.10` Marvin Attack — transitive via jsonwebtoken / openidconnect; we sign JWTs with Ed25519 only and RS256 id_token verification is a public-key op. Fixed in rsa 0.10 (our OIDC test dev-dep is on it); delete when jsonwebtoken and openidconnect move to 0.10 and `cargo tree -i rsa@0.9.10` is empty."
 
 [[IgnoredVulns]]
-id = "RUSTSEC-2026-0440"
-reason = "`astral-tokio-tar` unmaintained — test-only, via testcontainers 0.28 (latest); not in the production binary. Delete when testcontainers moves off it."
-
-[[IgnoredVulns]]
 id = "RUSTSEC-2026-0543"
 reason = "`chrono` unmaintained (informational, no fixed version) — sea-orm, sqlx, openidconnect, utoipa and tokio-cron-scheduler all depend on it. Delete when `cargo tree -i chrono` is empty. deny.toml carries the full rationale."
 
