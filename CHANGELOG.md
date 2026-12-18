@@ -13,6 +13,33 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.96.5](https://github.com/mbryantms/folio/compare/v0.96.4...v0.96.5) (2026-12-18)
+
+
+### Fixed
+
+* **cbl:** a refresh pairs repeated entries copy for copy ([#2008](https://github.com/mbryantms/folio/issues/2008)) ([741e062](https://github.com/mbryantms/folio/commit/741e062b473f085d8a4d0305eaa9010c5dc62424))
+* **deps:** pin semver to 7.8.6 for GHSA-rfgr-cjwv-66j6 ([#2014](https://github.com/mbryantms/folio/issues/2014)) ([745c8dc](https://github.com/mbryantms/folio/commit/745c8dce27ca0605ac30d3cb5dce57c5f4edec58))
+
+
+### Dependencies
+
+* drop stale RUSTSEC-2026-0440 advisory ignore ([#2018](https://github.com/mbryantms/folio/issues/2018)) ([dac4055](https://github.com/mbryantms/folio/commit/dac40558219230c27f72d031a0975aba07e85f37))
+* update dependency @hookform/resolvers to v7.0.15 ([#2009](https://github.com/mbryantms/folio/issues/2009)) ([8863496](https://github.com/mbryantms/folio/commit/88634968057fe8e352f33501696c24a542d57e16))
+* update dependency @hookform/resolvers to v7.0.16 ([#2015](https://github.com/mbryantms/folio/issues/2015)) ([0987b77](https://github.com/mbryantms/folio/commit/0987b77551d5f15709a659b7a80628fd1ad5656c))
+* update dependency @hookform/resolvers to v7.0.20 ([#2022](https://github.com/mbryantms/folio/issues/2022)) ([f9d5c78](https://github.com/mbryantms/folio/commit/f9d5c78eed7af4f7cae3a56a4646148a6f39355d))
+* update dependency @scalar/api-reference-react to v0.9.105 ([#2025](https://github.com/mbryantms/folio/issues/2025)) ([1fb5fd3](https://github.com/mbryantms/folio/commit/1fb5fd3ff77dc63a30bc353eb42b77010657eeb8))
+* update dependency @tanstack/react-virtual to v3.15.0 ([#2019](https://github.com/mbryantms/folio/issues/2019)) ([a828176](https://github.com/mbryantms/folio/commit/a828176443bf5b5f8171f8c21471bfea878d91ea))
+* update dependency cronstrue to v3.69.0 ([#2020](https://github.com/mbryantms/folio/issues/2020)) ([57926e7](https://github.com/mbryantms/folio/commit/57926e7a84d7759a42a2d5021b257d7636c6e0d6))
+* update dependency lucide-react to v1.92.0 ([#2024](https://github.com/mbryantms/folio/issues/2024)) ([d8b71e3](https://github.com/mbryantms/folio/commit/d8b71e366abcdb205ad110973d1482e09f1b5d50))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.13 ([#2011](https://github.com/mbryantms/folio/issues/2011)) ([b54cec9](https://github.com/mbryantms/folio/commit/b54cec92eac91290e5ab2fbb8eae7a41f7518b1c))
+* update dependency next-intl to v4.17.3 ([#2017](https://github.com/mbryantms/folio/issues/2017)) ([6dbe6d1](https://github.com/mbryantms/folio/commit/6dbe6d1dd21dbd4ccf27ccec6f9013bc3615f97b))
+* update dependency oasdiff/oasdiff to v1.44.0 ([#2016](https://github.com/mbryantms/folio/issues/2016)) ([a4a51a4](https://github.com/mbryantms/folio/commit/a4a51a4be2560af8437c7cfde6e217bd6c17b2d8))
+* update dependency oasdiff/oasdiff to v1.45.0 ([#2023](https://github.com/mbryantms/folio/issues/2023)) ([db3a87a](https://github.com/mbryantms/folio/commit/db3a87a8e774ebd5d1305954cd01b404ef60202a))
+* update googleapis/release-please-action digest to 551209b ([#2021](https://github.com/mbryantms/folio/issues/2021)) ([25edf71](https://github.com/mbryantms/folio/commit/25edf71bc81f4817a31529c9fc6896f23ccc8f77))
+* update rust crate testcontainers to 0.29 ([#2010](https://github.com/mbryantms/folio/issues/2010)) ([69c07a3](https://github.com/mbryantms/folio/commit/69c07a35485263a5a92bc15d813b964272d04f96))
+* update softprops/action-gh-release digest to 76df9a0 ([#2013](https://github.com/mbryantms/folio/issues/2013)) ([9f992d0](https://github.com/mbryantms/folio/commit/9f992d091921142fe3e071a34cc9017ee38853ad))
+
 ## [0.96.4](https://github.com/mbryantms/folio/compare/v0.96.3...v0.96.4) (2026-12-15)
 
 
