@@ -13,6 +13,23 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.96.6](https://github.com/mbryantms/folio/compare/v0.96.5...v0.96.6) (2026-12-19)
+
+
+### Dependencies
+
+* update alpine:3 docker digest to deacde4 ([#2031](https://github.com/mbryantms/folio/issues/2031)) ([2aa6f74](https://github.com/mbryantms/folio/commit/2aa6f74f684171894f7fa0d45fcfc73660249777))
+* update dependency @hookform/resolvers to v7.0.21 ([2d74e4f](https://github.com/mbryantms/folio/commit/2d74e4f039cc3519f7ab36c17d5186c6ba535df4))
+* update dependency @next/eslint-plugin-next to v16.5.2 ([#2026](https://github.com/mbryantms/folio/issues/2026)) ([3ad294f](https://github.com/mbryantms/folio/commit/3ad294f48c2ab297c457e9707de53330bc3d8f91))
+* update dependency @scalar/api-reference-react to v0.9.106 ([#2036](https://github.com/mbryantms/folio/issues/2036)) ([b30f6dd](https://github.com/mbryantms/folio/commit/b30f6dd5ed1ae4957480bae19055384d75571826))
+* update dependency @tanstack/react-virtual to v3.15.1 ([#2032](https://github.com/mbryantms/folio/issues/2032)) ([380abce](https://github.com/mbryantms/folio/commit/380abce88347d65c2e3da18477ff04a76e722696))
+* update dependency brace-expansion@&gt;=5.0.0 &lt;5.0.9 to v5.1.5 ([#2035](https://github.com/mbryantms/folio/issues/2035)) ([a6df594](https://github.com/mbryantms/folio/commit/a6df5948556b5a4c9e7cb6ca8bcb4b98d8f390c0))
+* update dependency cargo-deny to v0.22.3 ([#2030](https://github.com/mbryantms/folio/issues/2030)) ([b2c8763](https://github.com/mbryantms/folio/commit/b2c87630aef8f3fe88a2743b1e29d1abea63d80c))
+* update dependency cronstrue to v3.70.0 ([#2037](https://github.com/mbryantms/folio/issues/2037)) ([aaab514](https://github.com/mbryantms/folio/commit/aaab51448626649d76f4ff8046bddee21f98ee8e))
+* update dependency eslint-config-next to v16.5.2 ([#2027](https://github.com/mbryantms/folio/issues/2027)) ([34b9b9e](https://github.com/mbryantms/folio/commit/34b9b9eef01e9ac06c95ab67af0baf3d0293275c))
+* update dependency lucide-react to v1.93.0 ([#2033](https://github.com/mbryantms/folio/issues/2033)) ([b9734cb](https://github.com/mbryantms/folio/commit/b9734cb6babcfb103fc40e761c7ab12a16fa4f55))
+* update dependency next to v16.5.2 ([#2028](https://github.com/mbryantms/folio/issues/2028)) ([a6eae6a](https://github.com/mbryantms/folio/commit/a6eae6a3fe5ec73c36c61bccadefb28e25860fc4))
+
 ## [0.96.5](https://github.com/mbryantms/folio/compare/v0.96.4...v0.96.5) (2026-12-18)
 
 
