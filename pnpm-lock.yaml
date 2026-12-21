@@ -5919,8 +5919,8 @@ packages:
       '@vue/test-utils':
         optional: true
 
-  systeminformation@5.33.36:
-    resolution: {integrity: sha512-cPmTxg3ARqxnNK2daZpBxj/cFvihOHHWi2XE+1tW+tAByXw/CCkm4G3iF3NWyIPlvahRlRW8U0QT1EfnkZZezg==}
+  systeminformation@5.33.37:
+    resolution: {integrity: sha512-AD6ZqS80XmeJ5mb3CvANDoii31hAtbCpVGnSgJxCUjiLXiKZY3fnUz68pkGXqJCWTnRl0zkN/7sy5/FomLkbog==}
     engines: {node: '>=10.0.0'}
     os: [darwin, linux, win32, freebsd, openbsd, netbsd, sunos, android]
     hasBin: true
@@ -6858,7 +6858,7 @@ snapshots:
       object-treeify: 1.1.33
       open: 8.4.2
       picomatch: 4.0.7
-      systeminformation: 5.33.36
+      systeminformation: 5.33.37
       undici: 7.30.5
       which: 4.0.0
       yocto-spinner: 1.2.2
@@ -12786,7 +12786,7 @@ snapshots:
     dependencies:
       vue: 3.5.48(@typescript/typescript6@6.0.2)
 
-  systeminformation@5.33.36: {}
+  systeminformation@5.33.37: {}
 
   tagged-tag@1.0.0: {}
 
