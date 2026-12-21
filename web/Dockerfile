@@ -50,7 +50,7 @@ RUN cd web && pnpm build
 # tag carried a fixable CRITICAL + 5 HIGH libssl3 CVEs for weeks (2026-09)
 # while the trixie tag was clean. The standalone bundle is JS + prebuilt
 # native modules and runs on the newer glibc unchanged (docker-smoke boots it).
-FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:98f3e55809fbef854a14bbcfc7a83e70906ff818643b60ff1c997a1c9ff49ac9 AS runtime
+FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:1999add58ac3e8267655ac284abb7a518edd4bc39c2d41fa77beb50844421661 AS runtime
 WORKDIR /app
 
 LABEL org.opencontainers.image.title="Folio Web" \
