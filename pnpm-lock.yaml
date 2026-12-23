@@ -17,7 +17,7 @@ overrides:
   brace-expansion@<1.1.18: 1.1.22
   brace-expansion@>=2.0.0 <2.1.4: 2.1.8
   brace-expansion@>=5.0.0 <5.0.9: 5.1.6
-  browserslist@<4.28.9: 4.29.6
+  browserslist@<4.28.9: 4.30.0
   undici@>=7.0.0 <7.29.2: 7.30.5
   minimatch@>=10.0.0 <11.0.1: 11.0.19
   glob@>=9.0.0 <14.0.2: 14.0.9
@@ -52,10 +52,10 @@ importers:
         version: 0.9.107(@oxc-project/types@0.163.0)(@typescript/typescript6@6.0.2)(esbuild@0.28.2)(lightningcss@1.33.0)(react@19.3.1)(rolldown@1.5.1)(supports-color@10.2.2)(tailwindcss@4.3.5)(vite@8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(zod@4.6.7)
       '@serwist/next':
         specifier: 9.6.0
-        version: 9.6.0(@serwist/cli@9.6.0(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(browserslist@4.29.6)(esbuild@0.28.2))(@typescript/typescript6@6.0.2)(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 9.6.0(@serwist/cli@9.6.0(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(browserslist@4.30.0)(esbuild@0.28.2))(@typescript/typescript6@6.0.2)(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@serwist/window':
         specifier: 9.6.0
-        version: 9.6.0(@typescript/typescript6@6.0.2)(browserslist@4.29.6)
+        version: 9.6.0(@typescript/typescript6@6.0.2)(browserslist@4.30.0)
       '@tanstack/react-query':
         specifier: 5.108.9
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
@@ -112,7 +112,7 @@ importers:
         version: 3.11.3(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react-is@16.13.1)(react@19.3.1)(redux@5.0.1)
       serwist:
         specifier: 9.6.0
-        version: 9.6.0(@typescript/typescript6@6.0.2)(browserslist@4.29.6)
+        version: 9.6.0(@typescript/typescript6@6.0.2)(browserslist@4.30.0)
       sonner:
         specifier: 2.0.8
         version: 2.0.8(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -134,7 +134,7 @@ importers:
         version: 1.66.1
       '@serwist/cli':
         specifier: 9.6.0
-        version: 9.6.0(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(browserslist@4.29.6)(esbuild@0.28.2)
+        version: 9.6.0(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(browserslist@4.30.0)(esbuild@0.28.2)
       '@tailwindcss/postcss':
         specifier: 4.3.5
         version: 4.3.5
@@ -2428,7 +2428,7 @@ packages:
   '@serwist/utils@9.6.0':
     resolution: {integrity: sha512-e4HdJE4tEeaaBh2ODOLIvqvb1aep2CZxJloah4puLAgx7l4jMwJutdr6zk3RmWbP12mJKjPMsGC28nWxHUtRAw==}
     peerDependencies:
-      browserslist: 4.29.6
+      browserslist: 4.30.0
     peerDependenciesMeta:
       browserslist:
         optional: true
@@ -3442,6 +3442,11 @@ packages:
 
   browserslist@4.29.6:
     resolution: {integrity: sha512-CmVVIQ3RVc5HxYEc9X84GvxK/C8C1wH8TlKAiO7uTxF8PDwt7r8t9Qk3J9NkMOVzX5O/HbLv3yzxZg9HPrnI9w==}
+    engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
+    hasBin: true
+
+  browserslist@4.30.0:
+    resolution: {integrity: sha512-t4ozzUM4hG9tl8A7aKwCVFmXBSbKDkYeduivsnuYQ50ZremInN4uYkxAq4AnwqLxOp03cC4cMf3Dl2VkCxOUEQ==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
     hasBin: true
 
@@ -6152,7 +6157,7 @@ packages:
     resolution: {integrity: sha512-WPJuOnjI9FWDct4fB+ej4Mz8opLaw5CDcZ2t44tFZ0vIQVYWzBhWR3mkixuUj/A7+vY4V9+ApOZ2YYLwdgq46w==}
     hasBin: true
     peerDependencies:
-      browserslist: 4.29.6
+      browserslist: 4.30.0
 
   update-notifier@7.3.1:
     resolution: {integrity: sha512-+dwUY4L35XFYEzE+OAL3sarJdUioVovq+8f7lcIJ7wnmnYQV5UD1Y/lcwaMSyaQ6Bj3JMj1XSTjZbNLHn/19yA==}
@@ -6565,7 +6570,7 @@ snapshots:
     dependencies:
       '@babel/compat-data': 7.29.17
       '@babel/helper-validator-option': 7.29.17
-      browserslist: 4.29.6
+      browserslist: 4.30.0
       lru-cache: 5.1.1
       semver: 6.3.2
 
@@ -8863,11 +8868,25 @@ snapshots:
     transitivePeerDependencies:
       - browserslist
 
-  '@serwist/cli@9.6.0(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(browserslist@4.29.6)(esbuild@0.28.2)':
+  '@serwist/build@9.6.0(@typescript/typescript6@6.0.2)(browserslist@4.30.0)':
+    dependencies:
+      '@serwist/utils': 9.6.0(browserslist@4.30.0)
+      common-tags: 1.8.2
+      glob: 14.0.9
+      pretty-bytes: 6.1.1
+      source-map: 0.8.0
+      type-fest: 5.10.0
+      zod: 4.6.7
+    optionalDependencies:
+      typescript: '@typescript/typescript6@6.0.2'
+    transitivePeerDependencies:
+      - browserslist
+
+  '@serwist/cli@9.6.0(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(browserslist@4.30.0)(esbuild@0.28.2)':
     dependencies:
       '@inquirer/prompts': 8.7.2(@types/node@26.6.12)
-      '@serwist/build': 9.6.0(@typescript/typescript6@6.0.2)(browserslist@4.29.6)
-      '@serwist/utils': 9.6.0(browserslist@4.29.6)
+      '@serwist/build': 9.6.0(@typescript/typescript6@6.0.2)(browserslist@4.30.0)
+      '@serwist/utils': 9.6.0(browserslist@4.30.0)
       chalk: 6.0.1
       chokidar: 5.0.0
       common-tags: 1.8.2
@@ -8884,7 +8903,7 @@ snapshots:
       - browserslist
       - typescript
 
-  '@serwist/next@9.6.0(@serwist/cli@9.6.0(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(browserslist@4.29.6)(esbuild@0.28.2))(@typescript/typescript6@6.0.2)(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@serwist/next@9.6.0(@serwist/cli@9.6.0(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(browserslist@4.30.0)(esbuild@0.28.2))(@typescript/typescript6@6.0.2)(next@16.5.3(@babel/core@7.29.21(supports-color@10.2.2))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@serwist/build': 9.6.0(@typescript/typescript6@6.0.2)(browserslist@4.29.6)
       '@serwist/utils': 9.6.0(browserslist@4.29.6)
@@ -8899,7 +8918,7 @@ snapshots:
       serwist: 9.6.0(@typescript/typescript6@6.0.2)(browserslist@4.29.6)
       zod: 4.6.7
     optionalDependencies:
-      '@serwist/cli': 9.6.0(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(browserslist@4.29.6)(esbuild@0.28.2)
+      '@serwist/cli': 9.6.0(@types/node@26.6.12)(@typescript/typescript6@6.0.2)(browserslist@4.30.0)(esbuild@0.28.2)
       typescript: '@typescript/typescript6@6.0.2'
     transitivePeerDependencies:
       - webpack
@@ -8907,6 +8926,10 @@ snapshots:
   '@serwist/utils@9.6.0(browserslist@4.29.6)':
     optionalDependencies:
       browserslist: 4.29.6
+
+  '@serwist/utils@9.6.0(browserslist@4.30.0)':
+    optionalDependencies:
+      browserslist: 4.30.0
 
   '@serwist/webpack-plugin@9.6.0(@typescript/typescript6@6.0.2)(browserslist@4.29.6)':
     dependencies:
@@ -8923,6 +8946,15 @@ snapshots:
     dependencies:
       '@types/trusted-types': 2.0.7
       serwist: 9.6.0(@typescript/typescript6@6.0.2)(browserslist@4.29.6)
+    optionalDependencies:
+      typescript: '@typescript/typescript6@6.0.2'
+    transitivePeerDependencies:
+      - browserslist
+
+  '@serwist/window@9.6.0(@typescript/typescript6@6.0.2)(browserslist@4.30.0)':
+    dependencies:
+      '@types/trusted-types': 2.0.7
+      serwist: 9.6.0(@typescript/typescript6@6.0.2)(browserslist@4.30.0)
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
     transitivePeerDependencies:
@@ -9839,6 +9871,14 @@ snapshots:
       electron-to-chromium: 1.5.513
       node-releases: 2.0.70
       update-browserslist-db: 1.4.0(browserslist@4.29.6)
+
+  browserslist@4.30.0:
+    dependencies:
+      baseline-browser-mapping: 2.11.45
+      caniuse-lite: 1.0.30001835
+      electron-to-chromium: 1.5.513
+      node-releases: 2.0.70
+      update-browserslist-db: 1.4.0(browserslist@4.30.0)
 
   bundle-name@4.1.1:
     dependencies:
@@ -12488,6 +12528,15 @@ snapshots:
     transitivePeerDependencies:
       - browserslist
 
+  serwist@9.6.0(@typescript/typescript6@6.0.2)(browserslist@4.30.0):
+    dependencies:
+      '@serwist/utils': 9.6.0(browserslist@4.30.0)
+      idb: 8.0.3
+    optionalDependencies:
+      typescript: '@typescript/typescript6@6.0.2'
+    transitivePeerDependencies:
+      - browserslist
+
   set-cookie-parser@4.1.0: {}
 
   set-function-length@1.2.2:
@@ -13057,6 +13106,12 @@ snapshots:
   update-browserslist-db@1.4.0(browserslist@4.29.6):
     dependencies:
       browserslist: 4.29.6
+      escalade: 3.2.0
+      picocolors: 1.1.1
+
+  update-browserslist-db@1.4.0(browserslist@4.30.0):
+    dependencies:
+      browserslist: 4.30.0
       escalade: 3.2.0
       picocolors: 1.1.1
 
