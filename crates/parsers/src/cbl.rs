@@ -280,7 +280,7 @@ pub fn to_xml(cbl: &ParsedCbl) -> Result<String, quick_xml::Error> {
     use quick_xml::events::{BytesEnd, BytesStart, BytesText};
     use quick_xml::writer::Writer;
 
-    let mut w = Writer::new_with_indent(Vec::new(), b' ', 2);
+    let mut w = Writer::new_with_indent(Vec::new(), ' ', 2);
     w.write_event(Event::Start(BytesStart::new("ReadingList")))?;
 
     w.write_event(Event::Start(BytesStart::new("Name")))?;
