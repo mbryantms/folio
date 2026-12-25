@@ -13,6 +13,42 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.96.7](https://github.com/mbryantms/folio/compare/v0.96.6...v0.96.7) (2026-12-25)
+
+
+### Dependencies
+
+* lock file maintenance ([#2065](https://github.com/mbryantms/folio/issues/2065)) ([ea47b8d](https://github.com/mbryantms/folio/commit/ea47b8d0e1187e3f0e159f03d82b386df0df49f4))
+* lock file maintenance ([#2067](https://github.com/mbryantms/folio/issues/2067)) ([28b55d3](https://github.com/mbryantms/folio/commit/28b55d3526f697b300fea0e5eff5c39f53bd4727))
+* update dependency @hookform/resolvers to v7.0.24 ([76d78d7](https://github.com/mbryantms/folio/commit/76d78d70cb5f46c9766f3981af6ad00aeb4d2fb7))
+* update dependency @hookform/resolvers to v7.0.25 ([64ddfda](https://github.com/mbryantms/folio/commit/64ddfdaade1b441b0f08f11c0849db2f030065f9))
+* update dependency @tanstack/react-query to v5.108.9 ([#2069](https://github.com/mbryantms/folio/issues/2069)) ([e1c2202](https://github.com/mbryantms/folio/commit/e1c220283ddc03a4c9d5947abf42073fe7f9954e))
+* update dependency @tanstack/react-table to v9.3.3 ([#2078](https://github.com/mbryantms/folio/issues/2078)) ([ac2be01](https://github.com/mbryantms/folio/commit/ac2be01db8a19429d312f3b9d887bd5f854a2a63))
+* update dependency @tanstack/react-table to v9.3.4 ([#2083](https://github.com/mbryantms/folio/issues/2083)) ([c884a33](https://github.com/mbryantms/folio/commit/c884a333004f6c08dbd93e3c14ab8c1103145839))
+* update dependency @tanstack/react-table to v9.3.5 ([#2087](https://github.com/mbryantms/folio/issues/2087)) ([1d2b40e](https://github.com/mbryantms/folio/commit/1d2b40e6fe3f37792204df1bda456b894ae8ec4f))
+* update dependency @tanstack/react-table to v9.3.6 ([#2092](https://github.com/mbryantms/folio/issues/2092)) ([51cf28d](https://github.com/mbryantms/folio/commit/51cf28d8d60407ba87af856d4238bf8909b95072))
+* update dependency browserslist@&lt;4.28.9 to v4.30.0 ([#2077](https://github.com/mbryantms/folio/issues/2077)) ([89ff746](https://github.com/mbryantms/folio/commit/89ff746b42865a02a363aa25b6f988717582e85a))
+* update dependency cron-parser to v5.11.0 ([#2076](https://github.com/mbryantms/folio/issues/2076)) ([39c5137](https://github.com/mbryantms/folio/commit/39c51373cf8db76550313ed8b260460f21cbf5a3))
+* update dependency lucide-react to v1.95.0 ([#2089](https://github.com/mbryantms/folio/issues/2089)) ([99bb188](https://github.com/mbryantms/folio/commit/99bb188cc22d40a7e31abd9d40e65613f3682741))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.18 ([#2066](https://github.com/mbryantms/folio/issues/2066)) ([c815d16](https://github.com/mbryantms/folio/commit/c815d168a4e6010bbd53e86309c4b83a3472f411))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.19 ([#2071](https://github.com/mbryantms/folio/issues/2071)) ([26d6be7](https://github.com/mbryantms/folio/commit/26d6be7cfd45dee4046ad9d60ccee254977ed07f))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.20 ([#2081](https://github.com/mbryantms/folio/issues/2081)) ([4748676](https://github.com/mbryantms/folio/commit/47486764a45c9a3dbe08cedb78fa1c2e002ca550))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.21 ([#2084](https://github.com/mbryantms/folio/issues/2084)) ([55aa3e9](https://github.com/mbryantms/folio/commit/55aa3e95300f8a36078c8df1f446c7d014d790c1))
+* update dependency react-hook-form to v7.94.0 ([0e9a793](https://github.com/mbryantms/folio/commit/0e9a7932b3690b3ae28bd064e5a59eb542b69740))
+* update dependency zustand to v5.1.1 ([#2086](https://github.com/mbryantms/folio/issues/2086)) ([5e3e925](https://github.com/mbryantms/folio/commit/5e3e925a051b426d05683f587e13888074235fe5))
+* update gcr.io image digests ([#2063](https://github.com/mbryantms/folio/issues/2063)) ([14acca6](https://github.com/mbryantms/folio/commit/14acca6ee8043575fe8d336aa1c4d1f0c6495109))
+* update google/osv-scanner-action action to v2.8.1 ([#2090](https://github.com/mbryantms/folio/issues/2090)) ([7d1404e](https://github.com/mbryantms/folio/commit/7d1404e2fddff7df0011dbd2bff15fbf76d0ddce))
+* update googleapis/release-please-action digest to 27f1e90 ([#2068](https://github.com/mbryantms/folio/issues/2068)) ([c93b646](https://github.com/mbryantms/folio/commit/c93b64600c150a2ca9148d3efda8aed5bf38a28c))
+* update node.js to 91800df ([#2072](https://github.com/mbryantms/folio/issues/2072)) ([1f2e4e2](https://github.com/mbryantms/folio/commit/1f2e4e2e9d1d3c54afbf1fc35729db4e5044cd92))
+* update quick-xml to 0.43 ([65e55c7](https://github.com/mbryantms/folio/commit/65e55c72bcd9ca3d7c0915ee609443f9642b85c5))
+* update rust crate axum-extra to v0.12.7 ([#2091](https://github.com/mbryantms/folio/issues/2091)) ([1988e0b](https://github.com/mbryantms/folio/commit/1988e0b36e7a35fc916935046d46a8ff285b414c))
+* update rust crate rustix to v1.1.7 ([#2085](https://github.com/mbryantms/folio/issues/2085)) ([6166f2e](https://github.com/mbryantms/folio/commit/6166f2e646d86ea5cde420fa5827ba9729d4878c))
+* update rust crate sevenz-rust2 to 0.29 ([#2079](https://github.com/mbryantms/folio/issues/2079)) ([7a8a9c5](https://github.com/mbryantms/folio/commit/7a8a9c5f61472b7d72f1ed5155c9a737c8150528))
+* update rust crate zip to v9.10.0 ([#2061](https://github.com/mbryantms/folio/issues/2061)) ([2782166](https://github.com/mbryantms/folio/commit/2782166ae2c1ff8fbb23e6e3fb8e1b4f6dd01f34))
+* update rust:1-slim-trixie docker digest to bdf548b ([#2073](https://github.com/mbryantms/folio/issues/2073)) ([30bfec4](https://github.com/mbryantms/folio/commit/30bfec49566b07d15552fdbe393f61cbe2d7f71d))
+* update softprops/action-gh-release digest to b8fc24e ([#2074](https://github.com/mbryantms/folio/issues/2074)) ([c41eb6f](https://github.com/mbryantms/folio/commit/c41eb6f1eabede1302a4e3581524c1cc3f759493))
+* update web-dev-tooling (weekly) ([#2064](https://github.com/mbryantms/folio/issues/2064)) ([db6d7b5](https://github.com/mbryantms/folio/commit/db6d7b585a44831bbbb5fea5edc825c4b0255af0))
+
 ## [0.96.6](https://github.com/mbryantms/folio/compare/v0.96.5...v0.96.6) (2026-12-21)
 
 
