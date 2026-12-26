@@ -13,6 +13,23 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.96.8](https://github.com/mbryantms/folio/compare/v0.96.7...v0.96.8) (2026-12-26)
+
+
+### Dependencies
+
+* update dependency @hookform/resolvers to v7.0.26 ([#2096](https://github.com/mbryantms/folio/issues/2096)) ([8f175c8](https://github.com/mbryantms/folio/commit/8f175c8998e8f6eb62eda2a97428f593e30cfbb2))
+* update dependency @tanstack/react-table to v9.3.7 ([#2097](https://github.com/mbryantms/folio/issues/2097)) ([16c580e](https://github.com/mbryantms/folio/commit/16c580e5a642c66fcb7b44b43e25afa49d7b43c5))
+* update dependency lucide-react to v1.96.0 ([#2102](https://github.com/mbryantms/folio/issues/2102)) ([dc685aa](https://github.com/mbryantms/folio/commit/dc685aa88cbcfc414cb6f5d85442c5af3de208fb))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.22 ([#2098](https://github.com/mbryantms/folio/issues/2098)) ([622a78d](https://github.com/mbryantms/folio/commit/622a78d162eeb594639fca8d64536c2794c1cf61))
+* update dependency next-intl to v4.17.5 ([#2103](https://github.com/mbryantms/folio/issues/2103)) ([8bc94dc](https://github.com/mbryantms/folio/commit/8bc94dc93c85c881f0cd02f81780e8f9b4d96c6c))
+* update rust crate sevenz-rust2 to 0.30 ([#2095](https://github.com/mbryantms/folio/issues/2095)) ([3f0254a](https://github.com/mbryantms/folio/commit/3f0254aa945b9ee24fa80b89e79b24e274217686))
+* update rust crate thiserror to v2.0.22 ([#2100](https://github.com/mbryantms/folio/issues/2100)) ([fb42c8a](https://github.com/mbryantms/folio/commit/fb42c8ad52e7c85b38dac1ec59009213dd5cd883))
+* update rust crate thiserror to v2.0.23 ([#2101](https://github.com/mbryantms/folio/issues/2101)) ([b967158](https://github.com/mbryantms/folio/commit/b967158acf4d1185379c12698591182f1a64ef92))
+* update rust crate thiserror to v2.0.24 ([#2104](https://github.com/mbryantms/folio/issues/2104)) ([b111347](https://github.com/mbryantms/folio/commit/b111347a117b10d3a0f1ed957af0599cc3d61062))
+* update rust crate uuid to v1.30.0 ([#2099](https://github.com/mbryantms/folio/issues/2099)) ([2a0b3a1](https://github.com/mbryantms/folio/commit/2a0b3a1bb2f98962655b615505ef48e22817936c))
+* update rust crate zip to v9.10.1 ([#2093](https://github.com/mbryantms/folio/issues/2093)) ([b4374db](https://github.com/mbryantms/folio/commit/b4374db0df6153c44a28aab1bfaf091ee1548242))
+
 ## [0.96.7](https://github.com/mbryantms/folio/compare/v0.96.6...v0.96.7) (2026-12-25)
 
 
