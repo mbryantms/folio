@@ -36,6 +36,7 @@ vi.mock("sonner", () => ({
 }));
 
 import { ReaderChrome } from "@/app/[locale]/read/[seriesSlug]/[issueSlug]/ReaderChrome";
+import { usePageWall } from "@/lib/reader/page-wall";
 import { useReaderStore } from "@/lib/reader/store";
 
 function resetStore(
@@ -209,6 +210,8 @@ describe("ReaderChrome (jsdom)", () => {
       expect(screen.queryByRole("button", { name: "Marker tools" })).toBeNull();
       expect(screen.queryByRole("button", { name: /page text/ })).toBeNull();
       expect(screen.queryByRole("button", { name: /markers/i })).toBeNull();
+      // No room beside the incognito chip: All pages is in the menu.
+      expect(screen.queryByRole("button", { name: "All pages" })).toBeNull();
       // Still in the bar: exit, page counter, bookmark, favourite, settings.
       for (const name of [
         "Exit reader",
@@ -230,6 +233,9 @@ describe("ReaderChrome (jsdom)", () => {
       expect(
         await screen.findByRole("menuitem", { name: /show page text/i }),
       ).toBeTruthy();
+      expect(
+        await screen.findByRole("menuitem", { name: "All pages" }),
+      ).toBeTruthy();
       await act(async () => {
         fireEvent.click(note);
       });
@@ -237,6 +243,38 @@ describe("ReaderChrome (jsdom)", () => {
     } finally {
       window.matchMedia = original;
     }
+  });
+
+  it("All pages opens the page wall on the current page", async () => {
+    // One reply that fits both queries the wall makes.
+    const body = {
+      items: [],
+      shift_pairing: false,
+      spread_pages: [],
+      single_pages: [],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        headers: new Headers({ "content-type": "application/json" }),
+        json: async () => body,
+        text: async () => JSON.stringify(body),
+      })),
+    );
+    resetStore({ currentPage: 4 });
+    const { unmount } = renderChrome();
+    fireEvent.click(await screen.findByRole("button", { name: "All pages" }));
+    expect(
+      await screen.findByRole("dialog", { name: "All pages" }),
+    ).toBeTruthy();
+    expect(
+      await screen.findByRole("button", { name: "Page 5 · here" }),
+    ).toBeTruthy();
+    // Leaving the reader resets the flag, so the next issue opens clean.
+    unmount();
+    expect(usePageWall.getState().open).toBe(false);
   });
 
   it("renders the incognito chip only when asked", async () => {
@@ -262,6 +300,7 @@ describe("ReaderChrome (jsdom)", () => {
       "Page 1 / 20; click to jump",
       "Bookmark this page",
       "Favorite this page",
+      "All pages",
       "Marker tools",
       "Show page text",
       "Show markers in this issue",

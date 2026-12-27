@@ -739,6 +739,21 @@ body {
       overflow-y: auto;
     }
   }
+  /* A dialog that covers the whole window at every width (the reader's page
+   * wall, `data-fullscreen`): no sheet, no height cap. It scrolls inside
+   * and pads its own safe areas. After both rules above, so it wins. */
+  [data-slot="dialog-content"][data-fullscreen] {
+    inset: 0;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    overflow: hidden;
+    translate: none;
+    border-radius: 0;
+    padding: 0;
+    --tw-enter-translate-y: 0;
+    --tw-exit-translate-y: 0;
+  }
   /* Overlay headers are left-aligned at every width. Upstream centres the
    * alert-dialog header under `sm` (it centred phone titles over their
    * own description); dialog and sheet headers carry no alignment. */

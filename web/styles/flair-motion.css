@@ -31,7 +31,10 @@
   pointer-events: none;
 }
 @media (width < 40rem) {
-  [data-slot="dialog-content"]:not([data-search-sheet])::before {
+  [data-slot="dialog-content"]:not(
+      [data-search-sheet],
+      [data-fullscreen]
+    )::before {
     content: "";
     position: absolute;
     top: 8px;

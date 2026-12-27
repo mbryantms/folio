@@ -1650,6 +1650,7 @@ export function Reader({
         progressTotal={viewMode === "double" ? groups.length : totalPages}
         incognito={incognito}
         pageUrlVersion={pageUrlVersion}
+        pages={pages}
       />
 
       {/* Status-bar backing for standalone PWA mode. Fitted pages sit

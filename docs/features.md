@@ -56,7 +56,7 @@ side-by-side and knows not to pair a page flagged `DoublePage` in
 ComicInfo, so wraparound covers and splash spreads render alone instead of
 being mangled into a fake pair. When a scan is offset or a spread isn't
 flagged, you can fix it yourself: mark any page as a spread or a single
-from the page strip, or shift the whole issue's pairing by one page. The
+from the page strip or the page wall, or shift the whole issue's pairing by one page. The
 corrections are saved to your account per issue, so they follow you to
 every device.
 
@@ -105,6 +105,9 @@ A one-tap per-series toggle in the reader overrides the whole chain.
   reader opens — hide them once and the choice sticks.
 - The page strip (`m`) is a horizontal thumbnail mini-map: click any page
   to jump, with the current page ringed and kept in view.
+- **All pages** shows the whole issue as a full-screen grid. Narrow it to
+  the pages ahead of you, the ones you marked, or the double-page spreads,
+  then pick one to go there.
 
 ### Progress that can't be lost — or accidentally polluted
 
