@@ -38,6 +38,8 @@ const WARM_REACH = 30;
 const WARM_LANES = 3;
 const WARM_DELAY_MS = 500;
 const SCRUB_LANES = 6;
+/** How long the mouse may stray before its pages go. */
+const HOVER_GRACE_MS = 250;
 
 /** What the line is pointing at, as distinct from the open page. */
 type Preview = { page: number; slow: boolean };
@@ -47,7 +49,8 @@ type Browse = Preview & { issueId: string };
 /**
  * Page line: one tick per page along the reader's bottom edge. With a
  * mouse, hovering raises the pages around the pointer and a click or drag
- * goes to one on release. With a finger the line only browses: the pages
+ * goes to one on release. The raised pages are part of the line: the mouse
+ * can move up onto them and browse and click from there. With a finger the line only browses: the pages
  * stay up after it lifts (`PageBrowser`), and the open page changes when
  * one is chosen. Raising the finger slows the scrub (`scrubRate`).
  *
@@ -77,7 +80,7 @@ export function EdgeLine({
   /** The line is being dragged or has keyboard focus: the caller keeps
    *  the controls up meanwhile. */
   onHold: (held: boolean) => void;
-  /** The touch browser is open over the page. */
+  /** Pages are raised over the open one, by touch or by mouse. */
   onBrowsing: (browsing: boolean) => void;
 }) {
   const setPage = useReaderStore((s) => s.setPage);
@@ -96,7 +99,13 @@ export function EdgeLine({
     pos: number;
     lastX: number;
     page: number;
+    /** Height the press began at: a mouse on the raised pages is already
+     *  above the line. */
+    base: number;
   } | null>(null);
+
+  const strayed = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  React.useEffect(() => () => clearTimeout(strayed.current), []);
 
   // Slide in after the first frame, like the top bar.
   const [mounted, setMounted] = React.useState(false);
@@ -137,6 +146,8 @@ export function EdgeLine({
   const browsing = browse !== null && browse.issueId === issueId && open;
   // Gone with the line or the issue, not back when they are.
   if (browse !== null && !browsing) setBrowse(null);
+  if (preview !== null && !shown) setPreview(null);
+  const raised = browsing || preview !== null;
   const target = browsing ? Math.round(browse.page) : (preview?.page ?? null);
   React.useEffect(() => {
     if (target !== null) {
@@ -153,9 +164,9 @@ export function EdgeLine({
   React.useEffect(() => () => thumbs.pause(), [thumbs]);
 
   React.useEffect(() => {
-    onBrowsing(browsing);
+    onBrowsing(raised);
     return () => onBrowsing(false);
-  }, [browsing, onBrowsing]);
+  }, [raised, onBrowsing]);
   const closeBrowser = React.useCallback(() => setBrowse(null), []);
 
   if (totalPages <= 1) return null;
@@ -257,7 +268,12 @@ export function EdgeLine({
               pos: e.clientX,
               lastX: e.clientX,
               page: page ?? first,
+              base: Math.min(
+                e.clientY,
+                e.currentTarget.getBoundingClientRect().top,
+              ),
             };
+            clearTimeout(strayed.current);
             if (touch) setPreview(null);
             setDragging(true);
             onHold(true);
@@ -265,12 +281,15 @@ export function EdgeLine({
           onPointerMove={(e) => {
             const d = drag.current;
             if (!d) {
-              if (e.pointerType === "mouse") pointAt(e.clientX, false, false);
+              if (e.pointerType !== "mouse") return;
+              clearTimeout(strayed.current);
+              // Going up to click the page in the middle must not change it.
+              const climbing = Math.abs(e.movementY) > Math.abs(e.movementX);
+              if (!preview || !climbing) pointAt(e.clientX, false, false);
               return;
             }
             if (e.pointerId !== d.id) return;
-            const rect = e.currentTarget.getBoundingClientRect();
-            const rate = scrubRate(rect.top - e.clientY);
+            const rate = scrubRate(d.base - e.clientY);
             d.pos = scrubAdvance(d.pos, d.lastX, e.clientX, rate);
             d.lastX = e.clientX;
             d.page = pointAt(d.pos, d.touch, rate < 1) ?? d.page;
@@ -293,7 +312,12 @@ export function EdgeLine({
             setBrowse(null);
           }}
           onPointerLeave={(e) => {
-            if (!drag.current && e.pointerType === "mouse") setPreview(null);
+            if (drag.current || e.pointerType !== "mouse") return;
+            clearTimeout(strayed.current);
+            strayed.current = setTimeout(
+              () => setPreview(null),
+              HOVER_GRACE_MS,
+            );
           }}
           onFocus={() => onHold(true)}
           onBlur={() => onHold(false)}
@@ -312,6 +336,14 @@ export function EdgeLine({
             goTo(target);
           }}
         >
+          {preview ? (
+            // As tall as the raised pages; its events are the line's.
+            <div
+              aria-hidden="true"
+              data-testid="page-line-reach"
+              className="absolute inset-x-0 bottom-full h-42"
+            />
+          ) : null}
           <div ref={trackRef} className="relative h-full">
             <PageMarks
               totalPages={totalPages}

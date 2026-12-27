@@ -174,7 +174,9 @@ describe("EdgeLine", () => {
     expect(cards.map((c) => c.textContent)).toEqual(["9", "10", "11"]);
     expect(cards.at(-1)!.hasAttribute("data-middle")).toBe(true);
     fireEvent.pointerLeave(slider, { ...mouse });
-    expect(screen.queryByTestId("page-line-preview")).toBeNull();
+    await waitFor(() =>
+      expect(screen.queryByTestId("page-line-preview")).toBeNull(),
+    );
     expect(page()).toBe(2);
   });
 
@@ -212,6 +214,39 @@ describe("EdgeLine", () => {
     await waitFor(() => expect(next.style.transform).toContain("scale(1)"));
     expect(next.hasAttribute("data-middle")).toBe(true);
     expect(card(5).style.transform).not.toContain("scale(1)");
+  });
+
+  it("browses and clicks from the raised pages too", async () => {
+    const slider = await renderLine();
+    fireEvent.pointerMove(slider, { ...mouse, clientX: 500, clientY: 710 });
+    const reach = screen.getByTestId("page-line-reach");
+    fireEvent.pointerMove(reach, { ...mouse, clientX: 800, clientY: 620 });
+    expect(screen.getByTestId("page-line-preview").textContent).toContain(
+      "9 / 11",
+    );
+    fireEvent.pointerDown(reach, { ...mouse, clientX: 800, clientY: 620 });
+    fireEvent.pointerUp(reach, { ...mouse, clientX: 800, clientY: 620 });
+    expect(page()).toBe(8);
+    // Out of the way of the page it went to.
+    expect(screen.queryByTestId("page-line-preview")).toBeNull();
+  });
+
+  it("forgives the mouse straying off for a moment", async () => {
+    const slider = await renderLine();
+    vi.useFakeTimers();
+    try {
+      fireEvent.pointerMove(slider, { ...mouse, clientX: 500, clientY: 710 });
+      fireEvent.pointerLeave(slider, { ...mouse });
+      act(() => void vi.advanceTimersByTime(150));
+      fireEvent.pointerMove(slider, { ...mouse, clientX: 510, clientY: 710 });
+      act(() => void vi.advanceTimersByTime(1000));
+      expect(screen.queryByTestId("page-line-preview")).not.toBeNull();
+      fireEvent.pointerLeave(slider, { ...mouse });
+      act(() => void vi.advanceTimersByTime(300));
+      expect(screen.queryByTestId("page-line-preview")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("runs right to left in RTL", async () => {

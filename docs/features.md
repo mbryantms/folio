@@ -104,7 +104,8 @@ A one-tap per-series toggle in the reader overrides the whole chain.
   flips it. On touch devices the controls are shown the first time the
   reader opens — hide them once and the choice sticks.
 - The page line is a row of ticks along the bottom edge, one per page.
-  With a mouse, hover to see the pages and click to go. With a finger,
+  With a mouse, hover to see the pages, browse along
+  the line or the pages themselves, and click to go. With a finger,
   scrub to browse: the pages stay up when you let go, and your page only
   changes when you tap one. **Stay on page N** puts you back.
   Show it with the controls, always, or never: one setting for your

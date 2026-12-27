@@ -461,7 +461,10 @@ page. An issue with no room for a tick per page (under 4 px apart) gets a
 continuous bar instead. In RTL it runs right to left.
 
 - **Mouse:** hover to preview, click or drag to go. The page turns on
-  release, so crossing a long issue does not load every page.
+  release, so crossing a long issue does not load every page. The raised
+  pages belong to the line: move up onto them to keep browsing sideways, and
+  click to go to the middle one. Straying off for a moment (250 ms) keeps
+  them up, and the controls stay up with them.
 - **Touch only browses** (`PageBrowser.tsx`). Touching or dragging the line
   raises the pages over a dimmed page, and they stay when the finger lifts.
   Swipe them to move page by page, then tap one or **Go to page N**. **Stay
