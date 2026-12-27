@@ -560,8 +560,16 @@ async fn existing_users_get_the_rail_opt_in_and_the_migration_round_trips() {
     migration::Migrator::down(&db, Some(steps_to_undo_ours()))
         .await
         .unwrap();
-    let (_, body) = http(&app, Method::GET, "/api/me/saved-views", &user, None).await;
-    assert!(find(&body).is_none(), "down removes the view");
+    // Read the table, not the API: a later migration may have changed
+    // `users`, and then no signed-in request works while it is undone.
+    let seeded = db
+        .query_one_raw(Statement::from_string(
+            DbBackend::Postgres,
+            "SELECT 1 FROM saved_views WHERE system_key = 'new_in_series'",
+        ))
+        .await
+        .unwrap();
+    assert!(seeded.is_none(), "down removes the view");
 
     migration::Migrator::up(&db, None).await.unwrap();
     let (_, body) = http(&app, Method::GET, "/api/me/saved-views", &user, None).await;
