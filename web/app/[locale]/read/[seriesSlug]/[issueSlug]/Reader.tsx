@@ -2460,7 +2460,10 @@ function WebtoonView({
   return (
     <main
       ref={containerRef}
-      className="flex min-h-screen flex-col items-center pt-(--reader-top) pb-(--reader-bottom)"
+      // Clipped: a loading page's placeholder is drawn slightly oversize. It
+      // would widen the document, and a phone then lays fixed controls out
+      // past the bottom of the screen, where the page line can't be touched.
+      className="flex min-h-screen flex-col items-center overflow-x-clip pt-(--reader-top) pb-(--reader-bottom)"
     >
       {Array.from({ length: totalPages }, (_, i) => {
         const within = i >= mountWindow.start && i <= mountWindow.end;

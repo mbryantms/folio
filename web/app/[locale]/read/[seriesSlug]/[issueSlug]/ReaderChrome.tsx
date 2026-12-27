@@ -146,12 +146,13 @@ export function ReaderChrome({
   const [headerFocused, setHeaderFocused] = useState(false);
   // Same for the page line while it is dragged or focused.
   const [lineHeld, setLineHeld] = useState(false);
+  const [browsingPages, setBrowsingPages] = useState(false);
   const pageLine = useReaderStore((s) => s.pageLine);
 
   useChromeAutoHide({
     enabled: chromeAutoHide,
     visible: chromeVisible,
-    pinned: chromePinned || headerFocused || lineHeld,
+    pinned: chromePinned || headerFocused || lineHeld || browsingPages,
     setVisible: setChromeVisible,
   });
 
@@ -280,7 +281,7 @@ export function ReaderChrome({
           <ReadingProgress current={progressCurrent} total={progressTotal} />
         ) : null}
       </header>
-      <BackToPage />
+      <BackToPage hidden={browsingPages} />
       {pageLine === "off" ? null : (
         <EdgeLine
           issueId={issueId}
@@ -289,6 +290,7 @@ export function ReaderChrome({
           direction={direction}
           urlVersion={pageUrlVersion}
           onHold={setLineHeld}
+          onBrowsing={setBrowsingPages}
         />
       )}
       {pageWallMounted ? (

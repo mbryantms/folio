@@ -9,9 +9,10 @@ import { useReaderStore } from "@/lib/reader/store";
 
 /**
  * "Back to page N" after a jump from the page line or the page wall. Goes
- * away when used, or after a few page turns (`jump-back.ts`).
+ * away when used, or after a few page turns (`jump-back.ts`). `hidden`
+ * keeps the offer but not the button, while the page browser is over it.
  */
-export function BackToPage() {
+export function BackToPage({ hidden = false }: { hidden?: boolean }) {
   const from = useJumpBack((s) => s.from);
   const marking = useReaderStore((s) => s.markerMode !== "idle");
   const wallOpen = usePageWall((s) => s.open);
@@ -30,7 +31,7 @@ export function BackToPage() {
     };
   }, []);
 
-  if (from === null || marking || wallOpen) return null;
+  if (from === null || marking || wallOpen || hidden) return null;
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center pb-[calc(var(--reader-overlay-bottom)+0.75rem)]">
       <button

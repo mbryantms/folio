@@ -460,15 +460,27 @@ The pages on screen are the tall ticks, and a dot sits over each marked
 page. An issue with no room for a tick per page (under 4 px apart) gets a
 continuous bar instead. In RTL it runs right to left.
 
-- **Drag** to move through the issue. The pages around the finger rise
-  above the line with the page number, and the page turns on release, so
-  crossing a long issue does not load every page. Raise the finger to scrub
-  more slowly.
-- **Mouse:** hover to preview, click to go. **Touch:** a quick tap does
-  nothing, so brushing the bottom edge cannot jump; hold briefly or drag.
+- **Mouse:** hover to preview, click or drag to go. The page turns on
+  release, so crossing a long issue does not load every page. The raised
+  pages belong to the line: move up onto them to keep browsing sideways, and
+  click to go to the middle one. Straying off for a moment (250 ms) keeps
+  them up, and the controls stay up with them.
+- **Touch only browses** (`PageBrowser.tsx`). Touching or dragging the line
+  raises the pages over a dimmed page, and they stay when the finger lifts.
+  Swipe them to move page by page, then tap one or **Go to page N**. **Stay
+  on page N**, a tap on the page behind, or Escape closes it. The open page
+  never changes until one is chosen, so looking around cannot lose it.
+  While dragging the line, raise the finger to scrub more slowly.
+- The fan (`PageFan.tsx`) is placed by a fractional page that follows its
+  target (`glideStep`), so cards slide and trade size as the page changes.
+  A long jump runs past at most eight. Reduced motion skips the glide.
+- Thumbnails load ahead ([`page-thumbs.ts`](../../web/lib/reader/page-thumbs.ts)),
+  nearest page first: 30 pages each way once the line has been up for a
+  moment, the whole issue once it is used. One the server is still making
+  is asked for again, and its card shows the page number meanwhile.
 - **Keyboard:** it is a slider. Arrows step by page or spread, PageUp /
   PageDown by ten percent of the issue, Home / End go to the ends. The
-  controls stay up while it is dragged or focused.
+  controls stay up while it is dragged, focused or browsing.
 - It sits above the iPhone home indicator (`--safe-bottom`), where a
   sideways swipe would switch apps.
 
