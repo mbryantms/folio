@@ -57,6 +57,7 @@ neither are lazy `next/dynamic` chunks.
 | 2026-11-11, session refresh retries an unanswered refresh inside the grace window | 152.19 KB | 17 | 153 KB | 120 KB |
 | 2026-11-11, first load off the queries barrel, lazy sheet swipe, standalone check sharded | 139.95 KB | 17 | 143 KB | 120 KB |
 | 2026-11-24, linked reading lists Up Next (detour / return / continue switches, `?via=`) paid for by a lazy progress-unavailable banner | 142.39 KB (local) | 18 | 143 KB | 120 KB |
+| 2026-12-27, page wall, paid for by moving the top bar's own lazy surfaces to `lazy-chrome.tsx` | 141.79 KB (local) | 17 | 143 KB | 120 KB |
 
 The 2026-11-24 row: `main` measured 142.24 KB locally (about 142.7 KB in
 CI) before it. The linked-reading-lists Up Next work added about 0.5 KB of
@@ -67,6 +68,12 @@ the view-ensuring call already load on use. To stay under the ceiling,
 saved position, became a `lazy.tsx` surface (about 0.4 KB); if its chunk
 fails the reader starts without the notice, as it did before the notice
 existed.
+
+The 2026-12-27 row: `main` measured 142.99 KB in CI before it (CI reads
+about 0.6 KB above a local build). The settings popover and the page wall
+open only from the reader's top bar, which is a lazy chunk itself, so their
+loaders moved out of `lazy.tsx` into `lazy-chrome.tsx` and no longer count
+toward first load.
 
 The ceiling is measured + 10% (117.45 × 1.1 = 129.2 → 130 KB; 130.13 × 1.1 =
 143.1 → 145 KB). Going over the ceiling fails CI; going over the target only

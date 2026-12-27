@@ -7,6 +7,7 @@ import {
   pageNavForKey,
 } from "@/lib/reader/keybinds";
 import { firstPageOfGroup, type SpreadGroup } from "@/lib/reader/spreads";
+import { usePageWall } from "@/lib/reader/page-wall";
 
 const GG_LEADER_MS = 500;
 
@@ -141,6 +142,9 @@ export function useReaderKeymap(opts: {
     const onKey = (e: KeyboardEvent) => {
       if (shouldSkipHotkey(e)) return;
       if (markerActive) return;
+      // The page wall is modal: no reader shortcut may act behind it,
+      // wherever focus is.
+      if (usePageWall.getState().open) return;
       // Space advances; Shift+Space goes back (audit C13). PageDown/Up
       // mirror Space/Shift+Space for users on full keyboards. All resolve
       // in reading order via the direction-aware onNext/onPrev.

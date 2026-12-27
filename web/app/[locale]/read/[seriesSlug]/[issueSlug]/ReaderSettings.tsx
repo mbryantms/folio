@@ -398,7 +398,7 @@ function SwitchRow({
 /**
  * WP-4.3 per-issue spread controls: the "shift pairing by one" switch
  * and a reset for every manual override on this issue (the per-page
- * spread/single toggles live on the page strip). Saved to the server
+ * spread/single toggles live on the page strip and the page wall). Saved to the server
  * per user, so they follow the reader to other devices.
  */
 function IssueSpreadOverrides() {
@@ -415,7 +415,7 @@ function IssueSpreadOverrides() {
     <>
       <SwitchRow
         label="Shift pairing by one"
-        description="For this issue: fixes scans where every pair is off by a page. Mark single pages as spreads from the page strip."
+        description="For this issue: fixes scans where every pair is off by a page. To mark one page as a spread or a single, open All pages."
         checked={shift}
         onChange={(next) =>
           setOverrides.mutate({

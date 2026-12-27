@@ -58,10 +58,10 @@ Reading-list page (a list split into chapters by events or chapter
 breaks; outside text fields, not rebindable; source
 [`list-shortcuts.ts`](../../web/lib/keyboard/list-shortcuts.ts)):
 
-| Key | Action           | Notes                                                                                  |
-| --- | ---------------- | -------------------------------------------------------------------------------------- |
+| Key | Action           | Notes                                                                                                                     |
+| --- | ---------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `]` | Next chapter     | Stops at a folded chapter's header without unfolding it; clears a search first; loads pages until an unloaded one renders |
-| `[` | Previous chapter | First returns to the start of the current chapter when you're past it, then steps back |
+| `[` | Previous chapter | First returns to the start of the current chapter when you're past it, then steps back                                    |
 
 ### Always-on (hard-coded, not rebindable)
 
@@ -399,11 +399,11 @@ Offset scans and unflagged spreads defeat both signals, so each user can
 correct the pairing per issue (WP-4.3). Overrides **win over** the
 `DoublePage` flag and the aspect heuristic:
 
-| Control                                           | Where                                                                                                                                                          | Effect                                                                                                                                                                                              |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Per-page mode pill (`Auto` → `Spread` → `Single`) | Page strip, double view only; always shown on overridden and on-screen pages and on every page on a touch (coarse-pointer) device, on hover or focus elsewhere | `Spread`: the page always renders alone. `Single`: the page pairs like an ordinary page even when flagged or landscape.                                                                             |
-| "Shift pairing by one"                            | Settings popover → Spreads                                                                                                                                     | The first page that would start a pair renders solo instead, so every later pair moves by one page (fixes an offset scan). A page that is solo anyway (next to a spread) doesn't consume the shift. |
-| "Reset spread overrides for this issue"           | Settings popover → Spreads                                                                                                                                     | Back to automatic pairing.                                                                                                                                                                          |
+| Control                                           | Where                                                                                                                                                                        | Effect                                                                                                                                                                                              |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Per-page mode pill (`Auto` → `Spread` → `Single`) | Page strip and page wall, double view only; always shown on overridden and on-screen pages and on every page on a touch (coarse-pointer) device, on hover or focus elsewhere | `Spread`: the page always renders alone. `Single`: the page pairs like an ordinary page even when flagged or landscape.                                                                             |
+| "Shift pairing by one"                            | Settings popover → Spreads                                                                                                                                                   | The first page that would start a pair renders solo instead, so every later pair moves by one page (fixes an offset scan). A page that is solo anyway (next to a spread) doesn't consume the shift. |
+| "Reset spread overrides for this issue"           | Settings popover → Spreads                                                                                                                                                   | Back to automatic pairing.                                                                                                                                                                          |
 
 Overrides are stored server-side per `(user, issue)` in
 `issue_page_overrides` (`GET`/`PUT`/`DELETE
@@ -462,6 +462,32 @@ Backed by `GET /issues/{id}/pages/{n}/thumb` — lazy-generated on first
 request via the same ZIP LRU as the cover thumbnail. Stored at
 `/data/thumbs/<issue_id>/<n>.webp` for `n ≥ 1`; cover (`n = 0`) stays at
 `<issue_id>.webp` for backwards compatibility.
+
+## Page wall
+
+The "All pages" button in the reader controls opens every page of the
+issue as a full-screen grid (`PageWall.tsx`, a lazy chunk; pure
+logic in [`page-wall-grid.ts`](../../web/lib/reader/page-wall-grid.ts)). On a phone
+narrower than 390 px, or when the incognito chip, the RTL chip or a
+spread's page range needs the room, the button moves into the More menu.
+
+- Choosing a page goes to it and closes the wall. Esc or the close button
+  returns to the page that was open, with focus back on the button.
+- Filters: **All**, **Ahead** (pages after the open one), **Marked** (any
+  marker) and **Spreads** (double pages, plus pages forced single so a
+  correction can be undone). Each opening starts on All. There is no
+  "Unread" filter because progress stores how far a read got, not which
+  pages were seen.
+- Keyboard: the grid is one tab stop. Arrows move between tiles by what is
+  on screen, Home / End go to the first / last, Enter opens the page. In
+  double view, Tab from a tile reaches its pairing pill.
+- The wall is modal: reader shortcuts are off while it is open
+  (`use-keymap.ts` checks its open flag).
+- Tiles use the strip's thumbnails (`?variant=strip`) with native lazy
+  loading, so downloaded issues show them offline.
+
+The marker dots and the pairing pill are shared with the strip
+(`PageThumbParts.tsx`).
 
 ## Next-issue resolver
 

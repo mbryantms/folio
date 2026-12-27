@@ -180,12 +180,28 @@ test.describe("Reader flow", () => {
     const panel = page.getByRole("dialog", { name: "Page text" });
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("status").first()).toHaveText(
-      /Finding text|Reading text|No text detected|Couldn't detect|Couldn't read|text block/,
+      /Finding text|Reading text|No text detected|No readable text|Couldn't detect|Couldn't read|text block/,
     );
     await expectNoAxeViolations(page, "reader, page-text panel open");
     // Esc closes the panel without also quitting the reader.
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
+    expect(new URL(page.url()).pathname).toContain("/read/");
+
+    // …with the page wall open. Esc closes it, not the reader, and the
+    // reader shortcuts are off behind it.
+    const openWall = page.getByRole("button", { name: "All pages" });
+    await openWall.click();
+    const wall = page.getByRole("dialog", { name: "All pages" });
+    const tileHere = wall.getByRole("button", { name: /^Page 2 · here/ });
+    await expect(tileHere).toBeFocused();
+    await page.waitForTimeout(300); // let the open animation settle
+    await expectNoAxeViolations(page, "reader, page wall open");
+    await page.keyboard.press("t");
+    await page.keyboard.press("Escape");
+    await expect(wall).toBeHidden();
+    await expect(openWall).toBeFocused();
+    await expect(chrome).toHaveAttribute("data-state", "open");
     expect(new URL(page.url()).pathname).toContain("/read/");
 
     // …and in the default state (chrome hidden). The first Tab stop is the
