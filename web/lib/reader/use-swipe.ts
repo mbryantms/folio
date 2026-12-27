@@ -11,7 +11,7 @@ const PINCH_ZOOM_SCALE_MIN = 1.05;
 /**
  * Opt-out attribute for chrome surfaces nested inside the reader's
  * gesture container that own their own horizontal touch interaction
- * (today: the PageStrip's scrollable thumbnail rail). A drag that
+ * (today: the page line). A drag that
  * starts inside a subtree carrying this attribute is ignored by every
  * drag handler below — no page-turn, no pan.
  *

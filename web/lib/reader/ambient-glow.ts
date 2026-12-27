@@ -4,7 +4,7 @@
  * The empty reader background around the page glows softly with the
  * colours at the page's four edges. Colours are read in the browser from
  * the page's strip thumbnail (same-origin, usually already warm in cache
- * from the blur-up placeholder and the page strip): drawn into a tiny
+ * from the blur-up placeholder and the page wall): drawn into a tiny
  * canvas, then a strip along each edge is averaged. Results are cached per
  * URL, so revisiting a page costs nothing.
  *

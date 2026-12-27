@@ -138,7 +138,8 @@ export const KEYBIND_LABELS: Record<KeybindAction, string> = {
   zoomIn: "Zoom in",
   zoomOut: "Zoom out",
   zoomReset: "Reset zoom",
-  togglePageStrip: "Toggle page strip",
+  // The id predates the page wall; it stays so remapped keys survive.
+  togglePageStrip: "All pages",
   quitReader: "Exit reader",
   bookmarkPage: "Bookmark this page",
   addNote: "Add note",
@@ -191,7 +192,7 @@ export const KEYBIND_DEFAULTS: Record<KeybindAction, string> = {
   // flag on the current page's bookmark, creating one if needed.
   favoritePage: "s",
   // `o` for overlays — toggles every marker overlay (regions, pins,
-  // page-strip dots) without touching the saved data.
+  // page-line dots) without touching the saved data.
   toggleMarkersHidden: "o",
   // Vim-flavored bookmark navigation. `]` jumps forward to the next
   // bookmark-kind marker on a later page; `[` jumps back.

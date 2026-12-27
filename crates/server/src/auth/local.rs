@@ -47,7 +47,7 @@ use super::email_token::{self, TokenPurpose};
 use super::password;
 use super::preferences::{
     AccentColor, CornerRadius, Density, EffectPrefs, EffectPrefsPatch, FitMode, Motion,
-    PageAnimation, ReadingDirection, Theme, ViewMode, opt_from_db,
+    PageAnimation, PageLine, ReadingDirection, Theme, ViewMode, opt_from_db,
 };
 
 use entity::auth_session::{self, ActiveModel as SessionAM, Entity as SessionEntity};
@@ -164,9 +164,6 @@ pub struct MeResp {
     /// M4: reader default view mode.
     #[serde(default)]
     pub default_view_mode: Option<ViewMode>,
-    /// M4: when true the reader opens with the page strip visible.
-    #[serde(default)]
-    pub default_page_strip: bool,
     /// v0.3.44 / v0.3.45: reader page-turn animation. `null` means
     /// "use the reader's built-in default" (currently `slide`); fresh
     /// users start here. Webtoon view ignores this regardless.
@@ -244,6 +241,10 @@ pub struct MeResp {
     pub reader_contrast: Option<i32>,
     /// "Keep zoom between pages" in the reader.
     pub reader_zoom_persist: Option<bool>,
+    /// When the reader shows its page line. `null` = never chosen (shown
+    /// with the controls).
+    #[serde(default)]
+    pub reader_page_line: Option<PageLine>,
     /// Count annuals / one-shots / specials / TPBs toward a series'
     /// collection completeness (remediation B9). Default false: only the
     /// main run is compared with the publisher total. A per-series
@@ -263,7 +264,6 @@ pub struct PreferencesReq {
     pub default_fit_mode: Option<Option<FitMode>>,
     #[serde(default, deserialize_with = "deserialize_some")]
     pub default_view_mode: Option<Option<ViewMode>>,
-    pub default_page_strip: Option<bool>,
     /// `null` clears the preference (server falls back to the reader's
     /// built-in default of `slide`).
     #[serde(default, deserialize_with = "deserialize_some")]
@@ -340,6 +340,9 @@ pub struct PreferencesReq {
     pub reader_contrast: Option<Option<i32>>,
     #[serde(default, deserialize_with = "deserialize_some")]
     pub reader_zoom_persist: Option<Option<bool>>,
+    /// `null` clears the preference (back to `controls`).
+    #[serde(default, deserialize_with = "deserialize_some")]
+    pub reader_page_line: Option<Option<PageLine>>,
     /// Count annuals and specials toward series completion (B9).
     pub count_specials_in_completeness: Option<bool>,
 }
@@ -557,7 +560,6 @@ pub async fn register(
         default_reading_direction: Set(None),
         default_fit_mode: Set(None),
         default_view_mode: Set(None),
-        default_page_strip: Set(false),
         default_page_animation: Set(None),
         default_cover_solo: Set(true),
         theme: Set(None),
@@ -587,6 +589,7 @@ pub async fn register(
         reader_warmth: Set(None),
         reader_contrast: Set(None),
         reader_zoom_persist: Set(None),
+        reader_page_line: Set(None),
         count_specials_in_completeness: Set(false),
     };
 
@@ -1502,9 +1505,6 @@ pub async fn update_preferences(
     if let Some(v) = req.default_view_mode {
         am.default_view_mode = Set(v.map(|e| e.as_str().to_owned()));
     }
-    if let Some(v) = req.default_page_strip {
-        am.default_page_strip = Set(v);
-    }
     if let Some(v) = req.default_page_animation {
         am.default_page_animation = Set(v.map(|e| e.as_str().to_owned()));
     }
@@ -1585,6 +1585,9 @@ pub async fn update_preferences(
     }
     if let Some(v) = req.reader_zoom_persist {
         am.reader_zoom_persist = Set(v);
+    }
+    if let Some(v) = req.reader_page_line {
+        am.reader_page_line = Set(v.map(|e| e.as_str().to_owned()));
     }
     if let Some(v) = req.count_specials_in_completeness {
         am.count_specials_in_completeness = Set(v);
@@ -2429,7 +2432,6 @@ pub(crate) fn me_resp_from_row(row: &user::Model, csrf_token: String) -> MeResp 
         default_reading_direction: opt_from_db(row.default_reading_direction.as_deref()),
         default_fit_mode: opt_from_db(row.default_fit_mode.as_deref()),
         default_view_mode: opt_from_db(row.default_view_mode.as_deref()),
-        default_page_strip: row.default_page_strip,
         default_page_animation: opt_from_db(row.default_page_animation.as_deref()),
         default_cover_solo: row.default_cover_solo,
         theme: opt_from_db(row.theme.as_deref()),
@@ -2457,6 +2459,7 @@ pub(crate) fn me_resp_from_row(row: &user::Model, csrf_token: String) -> MeResp 
         reader_warmth: row.reader_warmth,
         reader_contrast: row.reader_contrast,
         reader_zoom_persist: row.reader_zoom_persist,
+        reader_page_line: opt_from_db(row.reader_page_line.as_deref()),
         count_specials_in_completeness: row.count_specials_in_completeness,
     }
 }
@@ -2480,7 +2483,6 @@ fn me_resp_from_parts(user: &CurrentUser, csrf_token: String, row: Option<&user:
             default_reading_direction: None,
             default_fit_mode: None,
             default_view_mode: None,
-            default_page_strip: false,
             default_page_animation: None,
             default_cover_solo: true,
             theme: None,
@@ -2508,6 +2510,7 @@ fn me_resp_from_parts(user: &CurrentUser, csrf_token: String, row: Option<&user:
             reader_warmth: None,
             reader_contrast: None,
             reader_zoom_persist: None,
+            reader_page_line: None,
             count_specials_in_completeness: false,
         }
     }

@@ -56,6 +56,16 @@ pub enum PageAnimation {
     Fade,
 }
 
+/// When the reader shows its page line (the ticks along the bottom edge):
+/// `off` | `controls` (with the top bar) | `always`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum PageLine {
+    Off,
+    Controls,
+    Always,
+}
+
 /// `system` | `dark` | `light` | `amber`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
@@ -162,6 +172,13 @@ str_enum!(
     Off => "off",
     Slide => "slide",
     Fade => "fade",
+);
+str_enum!(
+    PageLine,
+    "reader_page_line must be 'off', 'controls', or 'always'",
+    Off => "off",
+    Controls => "controls",
+    Always => "always",
 );
 str_enum!(
     Theme,

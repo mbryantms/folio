@@ -35,7 +35,7 @@ type GestureEventLike = Event & {
  * Ctrl+wheel / trackpad-pinch zoom for the reader (audit UX-3, WP-4.2).
  *
  * Without this, a desktop pinch became *browser* page zoom, which scales
- * the fixed chrome and page strip along with the art. The listener is
+ * the fixed chrome and page line along with the art. The listener is
  * non-passive so it can `preventDefault` the browser zoom and drive the
  * reader's own transform zoom instead, anchored at the cursor.
  *

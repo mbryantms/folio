@@ -56,7 +56,7 @@ export function MarkerModePill({
   } to mark · Esc to cancel`;
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[calc(var(--safe-bottom)+1rem)]"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[calc(var(--reader-overlay-bottom)+1rem)]"
       aria-live="polite"
     >
       <div className="border-border bg-background/95 text-foreground pointer-events-auto flex items-center gap-2 rounded-full border py-1 pr-1 pl-4 shadow-lg backdrop-blur">

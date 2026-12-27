@@ -2,8 +2,8 @@
  * Account-wide reader display preferences that follow the account (audit
  * 2026-11 §5 item 24, remediation F7).
  *
- * Brightness, sepia, "keep zoom between pages" and the colour filters
- * (grayscale, invert, warmth, contrast) are global to the viewer — they
+ * Brightness, sepia, "keep zoom between pages", the colour filters
+ * (grayscale, invert, warmth, contrast) and the page line setting are global to the viewer — they
  * are about the screen and the room, not one series — and lived only in
  * this browser's localStorage (`prefs-storage`, `_default` scope). They
  * now mirror the account's `/me/preferences` row the way the per-series
@@ -50,7 +50,8 @@ export type AccountPrefSlice =
   | "invert"
   | "warmth"
   | "contrast"
-  | "zoomPersist";
+  | "zoomPersist"
+  | "pageLine";
 
 export const ACCOUNT_PREF_SLICES: readonly AccountPrefSlice[] = [
   "brightness",
@@ -60,7 +61,15 @@ export const ACCOUNT_PREF_SLICES: readonly AccountPrefSlice[] = [
   "warmth",
   "contrast",
   "zoomPersist",
+  "pageLine",
 ];
+
+/** When the page line shows: never, with the top bar, or always. */
+export type PageLine = NonNullable<MeView["reader_page_line"]>;
+
+/** Narrows a stored or received value to a {@link PageLine}. */
+export const isPageLine = (v: unknown): v is PageLine =>
+  v === "off" || v === "controls" || v === "always";
 
 /** The account's reader display slices, as `/auth/me` carries them. */
 export type AccountReaderPrefs = Pick<
@@ -72,6 +81,7 @@ export type AccountReaderPrefs = Pick<
   | "reader_warmth"
   | "reader_contrast"
   | "reader_zoom_persist"
+  | "reader_page_line"
 >;
 
 type AccountField = keyof AccountReaderPrefs;
@@ -84,10 +94,11 @@ const FIELD_OF: Record<AccountPrefSlice, AccountField> = {
   warmth: "reader_warmth",
   contrast: "reader_contrast",
   zoomPersist: "reader_zoom_persist",
+  pageLine: "reader_page_line",
 };
 
 /** The localStorage string for a server value. */
-function toLocal(value: number | boolean): string {
+function toLocal(value: number | boolean | string): string {
   return typeof value === "boolean"
     ? value
       ? "true"
@@ -96,7 +107,7 @@ function toLocal(value: number | boolean): string {
 }
 
 const CLAMP: Record<
-  Exclude<AccountPrefSlice, "invert" | "zoomPersist">,
+  Exclude<AccountPrefSlice, "invert" | "zoomPersist" | "pageLine">,
   (v: number) => number
 > = {
   brightness: clampBrightness,
@@ -114,7 +125,8 @@ const CLAMP: Record<
 function toServer(
   slice: AccountPrefSlice,
   value: string,
-): number | boolean | null {
+): number | boolean | string | null {
+  if (slice === "pageLine") return isPageLine(value) ? value : null;
   if (slice === "invert" || slice === "zoomPersist") {
     return value === "true" ? true : value === "false" ? false : null;
   }
@@ -122,7 +134,7 @@ function toServer(
   return value.trim() !== "" && Number.isFinite(n) ? CLAMP[slice](n) : null;
 }
 
-/** Pick the seven display slices off a `MeView` (the read page hands the
+/** Pick the display slices off a `MeView` (the read page hands the
  *  reader just these so the prop stays small and serialisable). */
 export function accountReaderPrefsOf(me: MeView): AccountReaderPrefs {
   return {
@@ -133,6 +145,7 @@ export function accountReaderPrefsOf(me: MeView): AccountReaderPrefs {
     reader_warmth: me.reader_warmth,
     reader_contrast: me.reader_contrast,
     reader_zoom_persist: me.reader_zoom_persist,
+    reader_page_line: me.reader_page_line,
   };
 }
 
@@ -151,7 +164,7 @@ export function mirrorAccountPrefs(view: AccountReaderPrefs): void {
 export function pendingAccountAdoption(
   view: AccountReaderPrefs,
 ): PreferencesReq | null {
-  const patch: Partial<Record<AccountField, number | boolean>> = {};
+  const patch: Partial<Record<AccountField, number | boolean | string>> = {};
   for (const slice of ACCOUNT_PREF_SLICES) {
     const server = view[FIELD_OF[slice]];
     if (server !== undefined && server !== null) continue;

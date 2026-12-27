@@ -162,7 +162,7 @@ export function PageImage({
    *  most-visible-page observer persist regressed progress while
    *  decode shifted layout. */
   dimensions?: { width: number; height: number };
-  /** Low-res page thumbnail (the page-strip variant — already warm in
+  /** Low-res page thumbnail (the page-wall variant — already warm in
    *  cache for nearby pages) shown blurred underneath while the full
    *  page decodes (audit C3 blur-up). Decorative: it shares the grid
    *  cell with the real image, so the loaded thumb also reserves the

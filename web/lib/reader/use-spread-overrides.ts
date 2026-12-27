@@ -5,7 +5,7 @@
  * the `SpreadOverrides` shape `computeSpreadGroups` consumes.
  *
  * Backed by one TanStack query (`queryKeys.issuePageOverrides`), so the
- * reader, the page strip and the settings popover all read — and the
+ * reader, the page wall and the settings popover all read — and the
  * mutations in `@/lib/api/mutations/page-overrides` all write — the
  * same cache entry. Returns `null` while nothing is known (first load
  * without an SSR prefetch, or a failed fetch): automatic pairing is the

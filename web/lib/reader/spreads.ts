@@ -10,7 +10,7 @@
  *
  * Pure helper — no React, no DOM. Intended to be called once per
  * `pages`/`coverSolo` change in `Reader.tsx`, with the result threaded
- * through navigation, the page strip, and indicator surfaces.
+ * through navigation, the page line, and indicator surfaces.
  */
 import type { PageInfo } from "@/lib/api/types";
 
@@ -70,7 +70,7 @@ export const EMPTY_SPREAD_OVERRIDES: SpreadOverrides = {
   single_pages: [],
 };
 
-/** Tri-state per-page mode the strip affordance cycles through. */
+/** Tri-state per-page mode the page-wall pill cycles through. */
 export type PageSpreadMode = "auto" | "spread" | "single";
 
 /** The override mode currently applied to page `index`. */
@@ -84,7 +84,7 @@ export function pageSpreadMode(
   return "auto";
 }
 
-/** Next mode in the strip's cycle: auto → spread → single → auto. */
+/** Next mode in the pill's cycle: auto → spread → single → auto. */
 export function nextPageSpreadMode(mode: PageSpreadMode): PageSpreadMode {
   if (mode === "auto") return "spread";
   if (mode === "spread") return "single";

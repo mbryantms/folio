@@ -1,10 +1,9 @@
 "use client";
 
 /**
- * Pieces shared by the two page navigators, the strip (`PageStrip`) and
- * the page wall (`PageWall`): marker dots and the per-page spread-mode
- * pill. Both navigators are lazy chunks, so this never reaches the
- * reader's first load.
+ * Pieces of the two page navigators, the page line (`EdgeLine`) and the
+ * page wall (`PageWall`): marker dots and the per-page spread-mode pill.
+ * Both are in lazy chunks, so this never reaches the reader's first load.
  */
 import { useCallback, useMemo } from "react";
 
@@ -27,8 +26,8 @@ export type DotKind = MarkerKind | "favorite";
 
 /** Color tokens per marker kind for the per-thumbnail dot. Matches
  *  the overlay's stroke palette so the same visual ID carries across
- *  the page strip and the in-page rect. */
-const KIND_DOT_BG: Record<DotKind, string> = {
+ *  the page line, the page wall and the in-page rect. */
+export const KIND_DOT_BG: Record<DotKind, string> = {
   bookmark: "bg-amber-500",
   note: "bg-blue-500",
   favorite: "bg-red-500",
@@ -50,12 +49,12 @@ export function useMarkerKindsByPage(
 ): Map<number, Set<DotKind>> {
   // Marker dots per page — one set of kinds per page index. Empty
   // when the user has no markers on this issue yet. Same TanStack
-  // Query cache the reader overlay reads from, so the strip refreshes
+  // Query cache the reader overlay reads from, so the dots refresh
   // in lockstep with the overlay.
   const issueMarkers = useIssueMarkers(issueId);
-  // When the user has hidden marker overlays globally, the strip
-  // suppresses its dots too — otherwise a "clean read" mode would
-  // still leak marker presence through the bottom rail.
+  // When the user has hidden marker overlays globally, the
+  // dots go too — otherwise a "clean read" mode would
+  // still leak marker presence through them.
   const markersHidden = useReaderStore((s) => s.markersHidden);
   return useMemo(() => {
     const m = new Map<number, Set<DotKind>>();
@@ -100,7 +99,7 @@ const SPREAD_MODE_DESCRIPTION: Record<PageSpreadMode, string> = {
 };
 
 /**
- * WP-4.3 affordance (page strip and page wall): a small pill over a thumbnail's bottom-left
+ * WP-4.3 affordance (page wall): a small pill over a thumbnail's bottom-left
  * corner that cycles the page's manual spread mode
  * (auto → spread → single → auto). Double-page view only.
  *
@@ -109,7 +108,7 @@ const SPREAD_MODE_DESCRIPTION: Record<PageSpreadMode, string> = {
  * reveal it with); otherwise revealed on hover or focus. Tab stops are
  * the overridden and on-screen pages' pills plus the pill of whichever
  * thumb holds focus — so every page's pairing is one Tab away from its
- * thumb without the strip doubling its tab order (audit N-R11). The
+ * thumb without the wall doubling its tab order (audit N-R11). The
  * `aria-label` carries the current and the next state.
  *
  * `folio-tap` gives touch the standard 44px tap area (phone-layout rule

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import type { PageLine } from "@/lib/reader/account-prefs-sync";
 import { useContinueReading } from "@/lib/api/queries";
 import { pageThumbUrl } from "@/lib/urls";
 import { cn } from "@/lib/utils";
@@ -12,7 +13,7 @@ export type PreviewPrefs = {
   fit: "auto" | "width" | "height" | "original" | "contain";
   view: "auto" | "single" | "double" | "webtoon";
   animation: "off" | "slide" | "fade";
-  strip: boolean;
+  pageLine: PageLine;
   coverSolo: boolean;
 };
 
@@ -64,8 +65,8 @@ const LABEL = {
  * "Live setting previews" (folio-flair-1.0). A small reader drawn with the
  * pages of the issue you're reading (placeholder pages if none), redrawn
  * as the reading defaults change: direction, fit, view, the page-turn
- * animation (it turns a page every couple of seconds), the page strip and
- * cover-solo spreads. Auto settings preview the reader's usual fallback
+ * animation (it turns a page every couple of seconds), the page line
+ * (with a top bar when it follows the controls) and cover-solo spreads. Auto settings preview the reader's usual fallback
  * (single page, left to right, fit screen). Under reduced motion it stays
  * on one spread.
  */
@@ -129,6 +130,7 @@ export function ReaderPreview({ prefs }: { prefs: PreviewPrefs }) {
             key={`${at}-${spread.join()}`}
             className={cn(
               "absolute inset-0 flex justify-center",
+              prefs.pageLine === "always" && "bottom-3",
               rtl && "flex-row-reverse",
               fit === "width" ? "items-start" : "items-center",
               enter,
@@ -149,25 +151,28 @@ export function ReaderPreview({ prefs }: { prefs: PreviewPrefs }) {
             ))}
           </div>
         )}
-        {prefs.strip && view !== "webtoon" ? (
+        {prefs.pageLine === "controls" ? (
+          <div className="absolute inset-x-0 top-0 h-6 border-b border-white/10 bg-black/70" />
+        ) : null}
+        {prefs.pageLine !== "off" ? (
           <div
             className={cn(
-              "absolute inset-x-0 bottom-0 flex justify-center gap-1 bg-black/70 p-1",
+              "absolute inset-x-0 bottom-0 flex h-3 items-end justify-between px-3 pb-1",
+              // "Always" has its own lane below the page.
+              prefs.pageLine === "always" ? "bg-black" : "bg-black/70",
               rtl && "flex-row-reverse",
             )}
           >
             {Array.from({ length: pageCount }, (_, p) => (
-              <div
+              <span
                 key={p}
                 className={cn(
-                  "w-[7%] rounded-[2px] ring-1 transition-[box-shadow,opacity] duration-300",
-                  spread.includes(p)
-                    ? "ring-primary opacity-100"
-                    : "opacity-50 ring-transparent",
+                  "w-0.5 rounded-full",
+                  view !== "webtoon" && spread.includes(p)
+                    ? "bg-primary h-2"
+                    : "h-1 bg-white/60",
                 )}
-              >
-                <PreviewPage src={src(p)} n={p} />
-              </div>
+              />
             ))}
           </div>
         ) : null}

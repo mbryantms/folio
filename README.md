@@ -34,7 +34,7 @@ the library stays portable and Folio's database is only a cache.
 - Single-page, double-page and webtoon modes, picked automatically from
   the material and overridable per series.
 - True right-to-left manga support, double-page spread awareness and a
-  page-strip mini-map.
+  page line you can scrub.
 - Full keyboard and touch control, with every shortcut listed in-app.
 - Progress syncs across devices and never moves backwards. Incognito and
   peek modes let you open an issue without touching your history.

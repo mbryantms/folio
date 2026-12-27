@@ -974,7 +974,6 @@ pub async fn callback(
                 default_reading_direction: Set(None),
                 default_fit_mode: Set(None),
                 default_view_mode: Set(None),
-                default_page_strip: Set(false),
                 default_page_animation: Set(None),
                 default_cover_solo: Set(true),
                 theme: Set(None),
@@ -1004,6 +1003,7 @@ pub async fn callback(
                 reader_warmth: Set(None),
                 reader_contrast: Set(None),
                 reader_zoom_persist: Set(None),
+                reader_page_line: Set(None),
                 count_specials_in_completeness: Set(false),
             };
             let inserted = match am.insert(&txn).await {

@@ -45,10 +45,10 @@ export function useReaderKeymap(opts: {
   markerActive: boolean;
   /** When true, Esc dismisses the end-card and *does not* exit. */
   showEndCard: boolean;
-  /** When true, the chrome and/or page strip is showing, so Esc
-   *  collapses them (via {@link onCollapseChrome}) instead of exiting —
-   *  Esc backs out one layer at a time. */
-  chromeOrStripVisible: boolean;
+  /** When true, the chrome is showing, so Esc collapses it (via
+   *  {@link onCollapseChrome}) instead of exiting — Esc backs out one
+   *  layer at a time. */
+  chromeVisible: boolean;
   /** Precomputed sorted page indices of bookmark markers. */
   bookmarkPages: readonly number[];
   setPage: (p: number) => void;
@@ -62,7 +62,6 @@ export function useReaderKeymap(opts: {
   zoomIn: () => void;
   zoomOut: () => void;
   zoomReset: () => void;
-  togglePageStrip: () => void;
   toggleBookmark: () => void;
   toggleFavorite: () => void;
   toggleMarkersHidden: () => void;
@@ -81,8 +80,8 @@ export function useReaderKeymap(opts: {
   /** Called for `quitReader` while `showEndCard` is true. The hook
    *  itself does not own end-card visibility state. */
   onDismissEndCard: () => void;
-  /** Collapse chrome + page strip. Called for `quitReader` while
-   *  `chromeOrStripVisible` is true, before any exit. */
+  /** Collapse the chrome. Called for `quitReader` while
+   *  `chromeVisible` is true, before any exit. */
   onCollapseChrome: () => void;
 }): void {
   const {
@@ -94,7 +93,7 @@ export function useReaderKeymap(opts: {
     currentPage,
     markerActive,
     showEndCard,
-    chromeOrStripVisible,
+    chromeVisible,
     bookmarkPages,
     setPage,
     onNext,
@@ -107,7 +106,6 @@ export function useReaderKeymap(opts: {
     zoomIn,
     zoomOut,
     zoomReset,
-    togglePageStrip,
     toggleBookmark,
     toggleFavorite,
     toggleMarkersHidden,
@@ -143,8 +141,15 @@ export function useReaderKeymap(opts: {
       if (shouldSkipHotkey(e)) return;
       if (markerActive) return;
       // The page wall is modal: no reader shortcut may act behind it,
-      // wherever focus is.
-      if (usePageWall.getState().open) return;
+      // wherever focus is, except the one that opened it.
+      const wall = usePageWall.getState();
+      if (wall.open) {
+        if (actionForKey(e, bindings) === "togglePageStrip") {
+          e.preventDefault();
+          wall.setOpen(false);
+        }
+        return;
+      }
       // Space advances; Shift+Space goes back (audit C13). PageDown/Up
       // mirror Space/Shift+Space for users on full keyboards. All resolve
       // in reading order via the direction-aware onNext/onPrev.
@@ -223,18 +228,18 @@ export function useReaderKeymap(opts: {
           zoomReset();
           break;
         case "togglePageStrip":
-          togglePageStrip();
+          wall.setOpen(true);
           break;
         case "quitReader":
-          // Esc backs out one layer at a time: end-card → open chrome /
-          // strip → exit the reader. (Marker mode and the pending-marker
+          // Esc backs out one layer at a time: end-card → open chrome →
+          // exit the reader. (Marker mode and the pending-marker
           // editor are consumed earlier by the overlay's capture-phase
           // handler, so they never reach here.)
           if (showEndCard) {
             onDismissEndCard();
             break;
           }
-          if (chromeOrStripVisible) {
+          if (chromeVisible) {
             onCollapseChrome();
             break;
           }
@@ -296,7 +301,7 @@ export function useReaderKeymap(opts: {
     beginHighlight,
     bindings,
     bookmarkPages,
-    chromeOrStripVisible,
+    chromeVisible,
     currentPage,
     cycleFitMode,
     cycleViewMode,
@@ -316,7 +321,6 @@ export function useReaderKeymap(opts: {
     toggleChrome,
     toggleFavorite,
     toggleMarkersHidden,
-    togglePageStrip,
     togglePageText,
     toggleMarkerDrawer,
     totalPages,

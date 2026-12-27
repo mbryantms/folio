@@ -345,7 +345,6 @@ export function readerSnapshot(me: MeView | null | undefined): ReaderSnapshot {
     default_reading_direction: me.default_reading_direction ?? null,
     default_fit_mode: me.default_fit_mode ?? null,
     default_view_mode: me.default_view_mode ?? null,
-    default_page_strip: me.default_page_strip ?? null,
     default_page_animation: me.default_page_animation ?? null,
     default_cover_solo: me.default_cover_solo ?? null,
     keybinds: me.keybinds ?? null,

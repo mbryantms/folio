@@ -15,7 +15,7 @@ image-rich feature showcase (a suggested shot list is at the end).
 
 - **A reader built for comics** — single / double / webtoon modes with smart
   auto-detection, true right-to-left manga support, double-page spread
-  awareness, and a page strip mini-map.
+  awareness, and a page line you can scrub.
 - **A scanner that respects your files** — CBZ / CBR / CB7 / CBT ingest, BLAKE3
   content hashing, and stable issue identity that survives retagging. It
   even repairs two classes of corrupt ZIPs that other readers reject.
@@ -56,7 +56,7 @@ side-by-side and knows not to pair a page flagged `DoublePage` in
 ComicInfo, so wraparound covers and splash spreads render alone instead of
 being mangled into a fake pair. When a scan is offset or a spread isn't
 flagged, you can fix it yourself: mark any page as a spread or a single
-from the page strip or the page wall, or shift the whole issue's pairing by one page. The
+from the page wall, or shift the whole issue's pairing by one page. The
 corrections are saved to your account per issue, so they follow you to
 every device.
 
@@ -85,7 +85,7 @@ specific first:
 5. Left-to-right fallback.
 
 Direction awareness runs through everything: arrow keys, tap zones, swipe
-gestures, double-page pair ordering, and the page strip all mirror in RTL.
+gestures, double-page pair ordering, and the page line all mirror in RTL.
 A one-tap per-series toggle in the reader overrides the whole chain.
 
 ### Navigation, keyboard, and touch
@@ -103,9 +103,12 @@ A one-tap per-series toggle in the reader overrides the whole chain.
   suppressed while zoomed so panning a zoomed page never accidentally
   flips it. On touch devices the controls are shown the first time the
   reader opens — hide them once and the choice sticks.
-- The page strip (`m`) is a horizontal thumbnail mini-map: click any page
-  to jump, with the current page ringed and kept in view.
-- **All pages** shows the whole issue as a full-screen grid. Narrow it to
+- The page line is a row of ticks along the bottom edge, one per page.
+  Drag it and the pages around your finger rise above it; let go to jump.
+  Show it with the controls, always, or never: one setting for your
+  account.
+- After a jump, **Back to page N** returns you to where you were.
+- **All pages** (`m`) shows the whole issue as a full-screen grid. Narrow it to
   the pages ahead of you, the ones you marked, or the double-page spreads,
   then pick one to go there.
 
@@ -598,7 +601,7 @@ per-list opt-out to preserve curated orders).
   JavaScript is gated in CI so it stays fast on an iPad over Wi-Fi:
   130.13 KB gzip of reader-route JS on top of the shared framework
   runtime (measured 2026-10-15) under a 145 KB ceiling. Everything not
-  needed to paint the first page (chrome, settings, page strip, markers,
+  needed to paint the first page (chrome, settings, page line, markers,
   end-of-issue card) loads after it. Details and the budget table in
   `docs/dev/pwa-performance.md`.
 
@@ -677,8 +680,8 @@ coalesce into one run.
   the installed PWA's service worker paints its cached copy and refetches
   in the background, getting a bodiless `304` when the bytes are
   unchanged. A regenerated cover (cover pick, force-recreate) shows within
-  five minutes in a plain tab and on the next paint in the PWA; the reader
-  page strip and the page-map editor version their thumbnail URLs, so an
+  five minutes in a plain tab and on the next paint in the PWA; the reader's
+  page wall and the page-map editor version their thumbnail URLs, so an
   archive edit shows there at once.
 - A daily sweep garbage-collects orphaned artifacts.
 
@@ -704,7 +707,7 @@ coalesce into one run.
 For the follow-up image/video pass, these are the moments that demo best:
 
 1. **Reader** — a double-page spread rendering unpaired; RTL manga with
-   mirrored page strip; the end-of-issue Up Next card in CBL context
+   mirrored page line; the end-of-issue Up Next card in CBL context
    ("Issue 12 of 87 in …"); the `?` shortcut sheet.
 2. **Scanner** — live scan progress over a large library (the numbers
    sell it); a library-health panel showing a repaired/flagged archive;

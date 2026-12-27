@@ -12,7 +12,6 @@ import { join } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { PageScrubber } from "@/app/[locale]/read/[seriesSlug]/[issueSlug]/PageScrubber";
 import { CoverMenuButton } from "@/components/CoverMenuButton";
 import { RatingStars } from "@/components/folio/rating-stars";
 
@@ -113,28 +112,5 @@ describe("RatingStars touch cells", () => {
   it("read-only renders no hit zones", () => {
     render(<RatingStars value={3} readOnly />);
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
-  });
-});
-
-describe("PageScrubber on touch", () => {
-  it("starts 2px lower so the header tap areas keep half the overlap", () => {
-    render(
-      <PageScrubber
-        issueId="iss"
-        totalPages={11}
-        currentPage={3}
-        direction="ltr"
-        urlVersion={null}
-      />,
-    );
-    const slider = screen.getByRole("slider", { name: "Page" });
-    // 30px instead of 32px, bottom edge unchanged.
-    expect(slider.className).toContain("pointer-coarse:h-7.5");
-    expect(slider.className).toContain("pointer-coarse:-bottom-6");
-    expect(slider.className).not.toContain("pointer-coarse:h-8");
-    // Rail and knob move up by the same 2px, so they stay where they were.
-    const [rail, knob] = [...slider.querySelectorAll("span")];
-    expect(rail!.className).toContain("pointer-coarse:top-1");
-    expect(knob!.className).toContain("pointer-coarse:top-1.5");
   });
 });

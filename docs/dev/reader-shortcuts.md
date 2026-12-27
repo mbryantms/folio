@@ -29,7 +29,7 @@ Default bindings — reader scope:
 | `+`       | Zoom in                    | Ladder 1× → 1.5× → 2× → 3×, re-centered; single + double view                                                 |
 | `-`       | Zoom out                   | Walks the same ladder down                                                                                    |
 | `0`       | Reset zoom                 | Back to 1×                                                                                                    |
-| `m`       | Toggle page strip          | Show/hide the minimap at the bottom                                                                           |
+| `m`       | All pages                  | Opens and closes the [page wall](#page-wall)                                                                  |
 | `Esc`     | Exit reader                | Returns to where reading started (see [Leaving the reader](#leaving-the-reader))                              |
 | `b`       | Bookmark this page         | Toggles a page-0 marker on the current page                                                                   |
 | `n`       | Add note                   | Opens the marker editor for a page note                                                                       |
@@ -179,7 +179,7 @@ media query disables gesture rubber-banding (still discrete page changes).
 
 **Pinch history.** Pinch cycled fit modes until v0.3.21, then deferred
 to native browser pinch-to-zoom so users could read small lettering —
-at the cost of the fixed chrome, page strip and status-bar backing
+at the cost of the fixed chrome, page line and status-bar backing
 scaling with the page (audit N-R9). Since remediation C5 a two-finger
 pinch in single and double view is the reader's own transform zoom
 (see [Zoom](#zoom)); the fit-mode cycle stays on the `f` key and the
@@ -199,7 +199,7 @@ construction; ctrl+wheel falls through to the browser there).
   Firefox and Edge report a trackpad pinch as a `wheel` event with
   `ctrlKey`; macOS Safari reports it as `gesture*` events. Both are
   claimed (`preventDefault`) so they no longer trigger _browser_ page
-  zoom — which used to scale the fixed chrome and page strip along
+  zoom — which used to scale the fixed chrome and page line along
   with the art — and instead zoom the page continuously (1×–3×,
   exponential in the wheel delta, one mouse notch ≈ ×1.28) keeping
   the content under the pointer stationary. `gesture*` events are
@@ -348,9 +348,10 @@ and each device.
 
 ## Progress bar
 
-The thin progress bar under the top chrome mirrors in RTL (audit
+The thin progress bar under the top chrome (shown when the page line is
+off) mirrors in RTL (audit
 UX-5): it fills from the right edge, matching page-turn direction and
-the page strip. The reported value (`aria-valuenow`) is the same in
+the page line. The reported value (`aria-valuenow`) is the same in
 both directions.
 
 ## Tap zones
@@ -401,7 +402,7 @@ correct the pairing per issue (WP-4.3). Overrides **win over** the
 
 | Control                                           | Where                                                                                                                                                                        | Effect                                                                                                                                                                                              |
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Per-page mode pill (`Auto` → `Spread` → `Single`) | Page strip and page wall, double view only; always shown on overridden and on-screen pages and on every page on a touch (coarse-pointer) device, on hover or focus elsewhere | `Spread`: the page always renders alone. `Single`: the page pairs like an ordinary page even when flagged or landscape.                                                                             |
+| Per-page mode pill (`Auto` → `Spread` → `Single`) | Page wall, double view only; always shown on overridden and on-screen pages and on every page on a touch (coarse-pointer) device, on hover or focus elsewhere | `Spread`: the page always renders alone. `Single`: the page pairs like an ordinary page even when flagged or landscape.                                                                             |
 | "Shift pairing by one"                            | Settings popover → Spreads                                                                                                                                                   | The first page that would start a pair renders solo instead, so every later pair moves by one page (fixes an offset scan). A page that is solo anyway (next to a spread) doesn't consume the shift. |
 | "Reset spread overrides for this issue"           | Settings popover → Spreads                                                                                                                                                   | Back to automatic pairing.                                                                                                                                                                          |
 
@@ -412,7 +413,7 @@ Overrides are stored server-side per `(user, issue)` in
 every device. `PUT` replaces the whole set; an all-default body deletes
 the row. The endpoints enforce the issue's library ACL and age-rating
 cap (an invisible issue is a 404). The read page prefetches the row
-during SSR so the first paint already pairs with it; the page strip,
+during SSR so the first paint already pairs with it; the page wall,
 reader and settings popover share one TanStack query
 (`queryKeys.issuePageOverrides`) and the mutations update it
 optimistically. There is no keyboard shortcut; from the keyboard, the
@@ -451,17 +452,39 @@ Per-series localStorage choice (`reader:direction:<series_id>`)
 overrides all five when present — client-side only, not synced
 across devices. Server-side per-series sync is deferred (R4).
 
-## Mini-map / page strip
+## Page line
 
-Toggled with `m`. Renders a horizontal scrollable strip of small page
-thumbnails at the bottom of the reader. Click to jump. Direction-aware
-ordering. Active page highlighted with an amber ring; auto-scrolled into
-view (smooth unless reduced-motion).
+One tick per page along the bottom edge (`EdgeLine.tsx`, in the lazy
+top-bar chunk; pure maths in [`scrub.ts`](../../web/lib/reader/scrub.ts)).
+The pages on screen are the tall ticks, and a dot sits over each marked
+page. An issue with no room for a tick per page (under 4 px apart) gets a
+continuous bar instead. In RTL it runs right to left.
 
-Backed by `GET /issues/{id}/pages/{n}/thumb` — lazy-generated on first
-request via the same ZIP LRU as the cover thumbnail. Stored at
-`/data/thumbs/<issue_id>/<n>.webp` for `n ≥ 1`; cover (`n = 0`) stays at
-`<issue_id>.webp` for backwards compatibility.
+- **Drag** to move through the issue. The pages around the finger rise
+  above the line with the page number, and the page turns on release, so
+  crossing a long issue does not load every page. Raise the finger to scrub
+  more slowly.
+- **Mouse:** hover to preview, click to go. **Touch:** a quick tap does
+  nothing, so brushing the bottom edge cannot jump; hold briefly or drag.
+- **Keyboard:** it is a slider. Arrows step by page or spread, PageUp /
+  PageDown by ten percent of the issue, Home / End go to the ends. The
+  controls stay up while it is dragged or focused.
+- It sits above the iPhone home indicator (`--safe-bottom`), where a
+  sideways swipe would switch apps.
+
+**Setting** (reader settings and Settings → Reading, "Page line"): `off`,
+`controls` (with the top bar; the default) or `always`. One account-wide
+value, `users.reader_page_line` (null = never chosen), synced like the
+display filters by `account-prefs-sync.ts`. Whether the line is on screen
+is derived from the setting and the top bar (`pageLineShown`), so nothing
+else can leave it open or closed. `always` reserves a lane under the page
+(`--reader-bottom` in `globals.css`), so the line never covers the art.
+The progress bar under the top bar shows only when the line is `off`.
+
+**Back to page N** (`BackToPage.tsx`, [`jump-back.ts`](../../web/lib/reader/jump-back.ts)):
+after a jump of more than one page from the line or the page wall, a button
+offers the page you left. Several jumps in a row keep the first one. It
+goes away when used or after three page turns.
 
 ## Page wall
 
@@ -481,13 +504,15 @@ spread's page range needs the room, the button moves into the More menu.
 - Keyboard: the grid is one tab stop. Arrows move between tiles by what is
   on screen, Home / End go to the first / last, Enter opens the page. In
   double view, Tab from a tile reaches its pairing pill.
-- The wall is modal: reader shortcuts are off while it is open
-  (`use-keymap.ts` checks its open flag).
-- Tiles use the strip's thumbnails (`?variant=strip`) with native lazy
+- The wall is modal: reader shortcuts are off while it is open, except `m`,
+  which closes it (`use-keymap.ts` checks its open flag). The keybind's id
+  is still `togglePageStrip`, so remapped keys keep working.
+- Tiles use the small page thumbnails (`?variant=strip`) with native lazy
   loading, so downloaded issues show them offline.
 
-The marker dots and the pairing pill are shared with the strip
-(`PageThumbParts.tsx`).
+Thumbnails come from `GET /issues/{id}/pages/{n}/thumb`: generated on first
+request and kept at `/data/thumbs/<issue_id>/`. The marker colors are shared
+with the page line (`PageThumbParts.tsx`).
 
 ## Next-issue resolver
 

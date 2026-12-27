@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { Keyboard, RotateCcw } from "lucide-react";
 import { useReaderStore, type FitMode } from "@/lib/reader/store";
+import { PAGE_LINE_OPTIONS } from "@/lib/reader/page-line-options";
 import type { Direction, ViewMode } from "@/lib/reader/detect";
 import { SegmentedControl } from "@/components/settings/SegmentedControl";
 import { Separator } from "@/components/ui/separator";
@@ -69,15 +70,15 @@ const DIRECTION_OPTIONS: ReadonlyArray<{ value: Direction; label: string }> = [
 /**
  * Contents of the reader's settings Popover (M2). Surfaces the same options
  * the standalone `/settings/reading` page exposes, scoped to the current
- * session — direction/fit/view are per-series, the strip + auto-hide
- * toggles are per-tab.
+ * session — direction/fit/view are per-series, the page line is
+ * account-wide, auto-hide is per-tab.
  */
 export function ReaderSettings({ seriesId }: { seriesId: string | null }) {
   const awake = useWakePreference();
   const fitMode = useReaderStore((s) => s.fitMode);
   const viewMode = useReaderStore((s) => s.viewMode);
   const direction = useReaderStore((s) => s.direction);
-  const pageStripEnabled = useReaderStore((s) => s.pageStripEnabled);
+  const pageLine = useReaderStore((s) => s.pageLine);
   const chromeAutoHide = useReaderStore((s) => s.chromeAutoHide);
   const brightness = useReaderStore((s) => s.brightness);
   const sepia = useReaderStore((s) => s.sepia);
@@ -91,7 +92,7 @@ export function ReaderSettings({ seriesId }: { seriesId: string | null }) {
   const setFitMode = useReaderStore((s) => s.setFitMode);
   const setViewMode = useReaderStore((s) => s.setViewMode);
   const setDirection = useReaderStore((s) => s.setDirection);
-  const togglePageStrip = useReaderStore((s) => s.togglePageStrip);
+  const setPageLine = useReaderStore((s) => s.setPageLine);
   const setChromeAutoHide = useReaderStore((s) => s.setChromeAutoHide);
   const setBrightness = useReaderStore((s) => s.setBrightness);
   const setSepia = useReaderStore((s) => s.setSepia);
@@ -104,6 +105,7 @@ export function ReaderSettings({ seriesId }: { seriesId: string | null }) {
   const setMarkersHidden = useReaderStore((s) => s.setMarkersHidden);
   const setZoomPersist = useReaderStore((s) => s.setZoomPersist);
   const fitHintId = useId();
+  const pageLineHintId = useId();
   const issueId = useReaderStore((s) => s.issueId);
 
   return (
@@ -164,12 +166,22 @@ export function ReaderSettings({ seriesId }: { seriesId: string | null }) {
       <Separator className="bg-neutral-800" />
 
       <Section title="Overlay">
-        <SwitchRow
-          label="Page strip"
-          description="Thumbnail strip at the bottom."
-          checked={pageStripEnabled}
-          onChange={togglePageStrip}
-        />
+        <Field label="Page line" stacked>
+          <SegmentedControl
+            fill
+            value={pageLine}
+            onChange={setPageLine}
+            options={PAGE_LINE_OPTIONS}
+            ariaLabel="Page line"
+            ariaDescribedBy={pageLineHintId}
+            // Equal thirds would cut off "With controls".
+            className="[&>button]:flex-auto"
+          />
+        </Field>
+        <p id={pageLineHintId} className="text-xs text-neutral-400">
+          Ticks along the bottom edge; drag to move through the issue. Applies
+          to everything you read.
+        </p>
         <SwitchRow
           label="Auto-hide chrome"
           description="Hide controls after a few seconds of no input."
@@ -398,7 +410,7 @@ function SwitchRow({
 /**
  * WP-4.3 per-issue spread controls: the "shift pairing by one" switch
  * and a reset for every manual override on this issue (the per-page
- * spread/single toggles live on the page strip and the page wall). Saved to the server
+ * spread/single toggles live on the page wall). Saved to the server
  * per user, so they follow the reader to other devices.
  */
 function IssueSpreadOverrides() {

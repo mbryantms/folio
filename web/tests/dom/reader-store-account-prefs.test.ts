@@ -37,6 +37,7 @@ const UNSET: Account = {
   reader_warmth: null,
   reader_contrast: null,
   reader_zoom_persist: null,
+  reader_page_line: null,
 };
 
 function init(serverAccountPrefs?: Account | null) {
@@ -57,7 +58,11 @@ function init(serverAccountPrefs?: Account | null) {
 beforeEach(() => {
   localStorage.clear();
   transport.mockClear();
-  useReaderStore.setState({ ...DEFAULT_FILTERS, zoomPersist: false });
+  useReaderStore.setState({
+    ...DEFAULT_FILTERS,
+    zoomPersist: false,
+    pageLine: "controls",
+  });
   setAccountPrefTransport(transport);
 });
 afterEach(() => {
@@ -195,5 +200,29 @@ describe("reader store — account display prefs", () => {
       reader_sepia: 0.4,
       reader_contrast: 130,
     });
+  });
+
+  it("page line: with the controls until chosen, then the account's value", () => {
+    init(UNSET);
+    expect(useReaderStore.getState().pageLine).toBe("controls");
+    useReaderStore.getState().setPageLine("always");
+    flushAccountPrefs();
+    expect(transport).toHaveBeenCalledWith({ reader_page_line: "always" });
+
+    // Changed on another device: the account wins over this one's cache.
+    init({ ...UNSET, reader_page_line: "off" });
+    expect(useReaderStore.getState().pageLine).toBe("off");
+    // Offline (account unknown) keeps the last value this device saw.
+    init(null);
+    expect(useReaderStore.getState().pageLine).toBe("off");
+  });
+
+  it("page line: an unknown stored value is ignored, never sent", () => {
+    readerPrefSet("pageLine", DEFAULT_SCOPE, "sometimes");
+    init(UNSET);
+    expect(useReaderStore.getState().pageLine).toBe("controls");
+    useReaderStore.getState().setContrast(110);
+    flushAccountPrefs();
+    expect(transport).toHaveBeenCalledWith({ reader_contrast: 110 });
   });
 });

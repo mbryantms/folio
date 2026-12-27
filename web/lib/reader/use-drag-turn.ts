@@ -159,7 +159,7 @@ export function useDragTurn({
 
   // The page changed. After a committed drag turn this lands in the same
   // commit that renders the new page: snap the track home before paint.
-  // Any other page change (key, tap, strip) ends a drag in progress too.
+  // Any other page change (key, tap, page line) ends a drag in progress too.
   const lastPositionRef = useRef(position);
   useLayoutEffect(() => {
     if (lastPositionRef.current === position) return;

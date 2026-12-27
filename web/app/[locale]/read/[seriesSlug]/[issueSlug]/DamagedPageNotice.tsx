@@ -35,7 +35,7 @@ export function DamagedPageNotice({
     : `Page ${which} is damaged in the file: shown as recovered.`;
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center px-3 pb-[calc(var(--safe-bottom,0px)+0.75rem)]"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center px-3 pb-[calc(var(--reader-overlay-bottom,0px)+0.75rem)]"
       role="status"
       data-testid="damaged-page-notice"
     >

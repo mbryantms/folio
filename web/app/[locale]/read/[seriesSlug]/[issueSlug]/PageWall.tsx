@@ -15,6 +15,7 @@ import { useIssueMarkers } from "@/lib/api/queries";
 import type { PageInfo } from "@/lib/api/types";
 import { primaryPointerIsCoarse } from "@/lib/reader/coarse-pointer";
 import type { Direction } from "@/lib/reader/detect";
+import { isJump, useJumpBack } from "@/lib/reader/jump-back";
 import { PAGE_WALL_OPENER_ATTR, usePageWall } from "@/lib/reader/page-wall";
 import {
   PAGE_WALL_FILTERS,
@@ -50,7 +51,7 @@ interface PageWallProps {
 
 /**
  * Page wall: every page of the issue as a full-screen grid over the
- * reader, opened from the chrome's "All pages" button. Choosing a page
+ * reader, opened from the chrome's "All pages" button or with `m`. Choosing a page
  * goes there and closes the wall; Esc or the close button goes back to
  * the page that was open.
  *
@@ -74,6 +75,9 @@ export function PageWall(props: PageWallProps) {
 
   const jump = (page: number) => {
     jumped.current = true;
+    if (isJump(props.visiblePages, page)) {
+      useJumpBack.getState().noteJump(props.visiblePages[0]!, page);
+    }
     setPage(page);
     setOpen(false);
   };

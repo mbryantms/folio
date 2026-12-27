@@ -12,7 +12,6 @@ import { DOUBLE_TAP_MS } from "@/lib/reader/zoom";
 import {
   initialChromeVisible,
   loadChromeDismissed,
-  resetSessionPageStrip,
   useReaderStore,
 } from "@/lib/reader/store";
 
@@ -43,7 +42,6 @@ function open(issueId = "issue-1") {
 }
 
 beforeEach(() => {
-  resetSessionPageStrip();
   window.localStorage.clear();
   vi.useFakeTimers();
 });
@@ -97,7 +95,6 @@ describe("reader store — first-open chrome", () => {
     open();
     useReaderStore.getState().dismissChrome();
     expect(useReaderStore.getState().chromeVisible).toBe(false);
-    expect(useReaderStore.getState().pageStripVisible).toBe(false);
     expect(loadChromeDismissed()).toBe(true);
     expect(open("issue-2").chromeVisible).toBe(false);
   });
@@ -137,13 +134,11 @@ describe("reader store — first-open chrome", () => {
     expect(open("issue-2").chromeVisible).toBe(true);
   });
 
-  it("Esc with only the page strip up (chrome already hidden) records nothing", () => {
+  it("dismissing a chrome that is already hidden records nothing", () => {
     pointer("coarse");
     open();
     useReaderStore.getState().setChromeVisible(false); // auto-hidden
-    useReaderStore.getState().togglePageStrip(); // `m`
-    useReaderStore.getState().dismissChrome(); // Esc closes the strip
-    expect(useReaderStore.getState().pageStripVisible).toBe(false);
+    useReaderStore.getState().dismissChrome();
     expect(loadChromeDismissed()).toBe(false);
     expect(open("issue-2").chromeVisible).toBe(true);
   });

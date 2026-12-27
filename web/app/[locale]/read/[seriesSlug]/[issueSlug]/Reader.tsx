@@ -123,7 +123,6 @@ import {
   MarkerModePill,
   MarkerDrawer,
   MarkerOverlay,
-  PageStrip,
   PageTextPanel,
   ProgressUnavailableBanner,
   ReaderChrome,
@@ -173,7 +172,6 @@ export function Reader({
   seriesReadingDirection,
   userDefaultFitMode,
   userDefaultViewMode,
-  userDefaultPageStrip,
   userDefaultPageAnimation,
   userDefaultCoverSolo,
   userReaderPrefs = null,
@@ -272,7 +270,6 @@ export function Reader({
   seriesReadingDirection: SeriesDirection | null;
   userDefaultFitMode: FitMode | null;
   userDefaultViewMode: ViewMode | null;
-  userDefaultPageStrip: boolean;
   /** v0.3.44 / v0.3.45 — `'off' | 'slide' | 'fade' | null`. Null
    *  falls back to the built-in default of `'slide'` (fresh
    *  users start here). */
@@ -339,9 +336,8 @@ export function Reader({
   const cycleFitMode = useReaderStore((s) => s.cycleFitMode);
   const cycleViewMode = useReaderStore((s) => s.cycleViewMode);
   const toggleChrome = useReaderStore((s) => s.toggleChrome);
-  const togglePageStrip = useReaderStore((s) => s.togglePageStrip);
   const chromeVisible = useReaderStore((s) => s.chromeVisible);
-  const pageStripVisible = useReaderStore((s) => s.pageStripVisible);
+  const pageLine = useReaderStore((s) => s.pageLine);
   const dismissChrome = useReaderStore((s) => s.dismissChrome);
   const toggleMarkersHidden = useReaderStore((s) => s.toggleMarkersHidden);
   const beginMarkerEdit = useReaderStore((s) => s.beginMarkerEdit);
@@ -400,7 +396,7 @@ export function Reader({
     setFirstRunDismissed(true);
   }, []);
 
-  // Per-issue marker fetch — drives the overlay, the page-strip dots,
+  // Per-issue marker fetch — drives the overlay, the page-line dots,
   // and the bookmark toggle's "is this page already bookmarked?"
   // lookup. One round-trip, shared via TanStack Query cache.
   const issueMarkers = useIssueMarkers(issueId);
@@ -817,7 +813,6 @@ export function Reader({
       initialViewMode,
       initialFitMode,
       initialPageAspect,
-      initialPageStripVisible: userDefaultPageStrip,
       initialCoverSolo: userDefaultCoverSolo,
       serverSeriesPrefs,
       serverAccountPrefs: userReaderPrefs,
@@ -832,7 +827,6 @@ export function Reader({
     initialViewMode,
     initialFitMode,
     initialPageAspect,
-    userDefaultPageStrip,
     userDefaultCoverSolo,
     serverSeriesPrefs,
     userReaderPrefs,
@@ -1216,7 +1210,7 @@ export function Reader({
     markerActive:
       markerModeForKeybinds !== "idle" || pendingMarkerForKeybinds !== null,
     showEndCard,
-    chromeOrStripVisible: chromeVisible || pageStripVisible,
+    chromeVisible,
     bookmarkPages,
     setPage,
     onNext: turnNext,
@@ -1229,7 +1223,6 @@ export function Reader({
     zoomIn,
     zoomOut,
     zoomReset,
-    togglePageStrip,
     toggleBookmark,
     toggleFavorite,
     toggleMarkersHidden: toggleMarkersHiddenWithToast,
@@ -1450,17 +1443,17 @@ export function Reader({
       ? "w-full h-auto max-w-none"
       : fitMode === "contain"
         ? viewMode === "double" && pairLen === 2
-          ? "h-auto max-w-none w-[min(calc(50vw_-_2px),calc((100dvh_-_var(--reader-top)_-_var(--safe-bottom))*var(--page-ar,0.6667)))]"
+          ? "h-auto max-w-none w-[min(calc(50vw_-_2px),calc((100dvh_-_var(--reader-top)_-_var(--reader-bottom))*var(--page-ar,0.6667)))]"
           : viewMode === "double"
-            ? "h-auto max-w-none w-[min(100vw,calc((100dvh_-_var(--reader-top)_-_var(--safe-bottom))*var(--page-ar,0.6667)))]"
-            : "h-auto max-w-none w-[min(100%,calc((100dvh_-_var(--reader-top)_-_var(--safe-bottom))*var(--page-ar,0.6667)))]"
+            ? "h-auto max-w-none w-[min(100vw,calc((100dvh_-_var(--reader-top)_-_var(--reader-bottom))*var(--page-ar,0.6667)))]"
+            : "h-auto max-w-none w-[min(100%,calc((100dvh_-_var(--reader-top)_-_var(--reader-bottom))*var(--page-ar,0.6667)))]"
         : fitMode === "height"
           ? // Fit-height fills the *safe* viewport, not the raw 100vh — on an
             // iOS PWA (status-bar-translucent + viewport-fit=cover) the top/bottom
             // insets are non-zero, so the page sits in the safe band and the
             // status bar / home indicator land on the black letterbox instead of
             // the art. Off-iOS the insets are 0, so this is exactly 100dvh.
-            "h-[calc(100dvh_-_var(--reader-top)_-_var(--safe-bottom))] w-auto max-w-none"
+            "h-[calc(100dvh_-_var(--reader-top)_-_var(--reader-bottom))] w-auto max-w-none"
           : "max-w-none w-auto h-auto";
   const fitClass = fitClassFor(visiblePages.length);
   // Double-page panes need different wrapper sizing depending on fitMode.
@@ -1614,6 +1607,9 @@ export function Reader({
       // route-level loading skeleton consumes the same token so the
       // fallback never flashes white before the reader paints.
       data-surface="reader"
+      // `always` reserves the line's lane under the pages
+      // (`--reader-bottom` in globals.css).
+      data-page-line={pageLine}
       className="bg-reader-bg min-h-screen text-neutral-200"
     >
       {ambientGlowOn && viewMode !== "webtoon" ? (
@@ -1623,7 +1619,7 @@ export function Reader({
           urls={glowPages(
             viewMode === "double" ? visiblePages : [currentPage],
             direction,
-          ).map((p) => pageStripThumb(issueId, p, pageUrlVersion))}
+          ).map((p) => pageThumbSrc(issueId, p, pageUrlVersion))}
           preloadUrls={glowPages(
             viewMode === "double"
               ? (groups[currentGroupIdx + 1] ?? [])
@@ -1631,7 +1627,7 @@ export function Reader({
                 ? [currentPage + 1]
                 : [],
             direction,
-          ).map((p) => pageStripThumb(issueId, p, pageUrlVersion))}
+          ).map((p) => pageThumbSrc(issueId, p, pageUrlVersion))}
         />
       ) : null}
       <ReaderSkipLinks
@@ -1664,8 +1660,8 @@ export function Reader({
        * edge bars 10px or thinner — with `--safe-top` pinned to 0 (iOS
        * 26.1+) and the chrome hidden, the blur ran over the artwork.
        * Pages pad by the same var so the bar never covers fitted art.
-       * z-20 keeps it under the chrome (z-30); mirrors PageStrip's
-       * `--safe-bottom` bar on the home-indicator side. */}
+       * z-20 keeps it under the chrome (z-30); the page line's
+       * backing covers the home-indicator side. */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 z-20 h-(--reader-top) bg-black"
@@ -1788,14 +1784,6 @@ export function Reader({
         )}
       </div>
 
-      <PageStrip
-        issueId={issueId}
-        totalPages={totalPages}
-        currentPage={currentPage}
-        direction={direction}
-        pages={pages}
-        urlVersion={pageUrlVersion}
-      />
       {markerEditorMounted ? (
         <MarkerEditor
           issueId={issueId}
@@ -1863,7 +1851,7 @@ function glowPages(
 
 /** The strip-variant page thumbnail — the same URL `PageImage` uses for
  *  its blur-up placeholder, so the glow samples an already-cached image. */
-function pageStripThumb(
+function pageThumbSrc(
   issueId: string,
   page: number,
   version: string | null,
@@ -2001,7 +1989,7 @@ function SinglePageView({
     };
   }, [currentPage, fitClass, zoom.scale, onOverflowChange, panMetricsRef]);
   return (
-    <main className="relative grid min-h-screen place-items-center pt-(--reader-top) pb-(--safe-bottom)">
+    <main className="relative grid min-h-screen place-items-center pt-(--reader-top) pb-(--reader-bottom)">
       <div
         className="relative w-full overflow-hidden"
         data-testid="reader-page-wrapper"
@@ -2222,7 +2210,7 @@ function DoublePageView({
   // the retain-old-page version for the more nuanced single-image
   // case.
   return (
-    <main className="relative grid min-h-screen place-items-center pt-(--reader-top) pb-(--safe-bottom)">
+    <main className="relative grid min-h-screen place-items-center pt-(--reader-top) pb-(--reader-bottom)">
       <div className="relative w-full overflow-hidden">
         <div ref={dragTrackRef} data-drag-track="" className="relative">
           {dragPeek}
@@ -2410,7 +2398,7 @@ function WebtoonView({
   >(() => new Map());
   const [columnWidth, setColumnWidth] = useState<number | undefined>();
   // Tracks the most recent page index that came from the scroll observer
-  // (vs. an external setPage call e.g. from PageStrip). When `currentPage`
+  // (vs. an external setPage call e.g. from the page line). When `currentPage`
   // diverges from this we treat it as an external jump and scroll the
   // matching page into view.
   const lastObservedPage = useRef<number>(-1);
@@ -2424,7 +2412,7 @@ function WebtoonView({
 
   // IntersectionObserver tracks which page is most visible as the user
   // scrolls. The store's `currentPage` then drives ReadingProgress + the
-  // PageStrip highlight + the chrome counter, all of which were frozen at
+  // page line + the chrome counter, all of which were frozen at
   // the issue's initial page before this.
   useEffect(() => {
     if (totalPages === 0) return;
@@ -2512,7 +2500,7 @@ function WebtoonView({
     return () => observer.disconnect();
   }, [issueId, totalPages]);
 
-  // External `setPage` calls (PageStrip click, keyboard jump, resumed
+  // External `setPage` calls (page line, keyboard jump, resumed
   // progress on first paint) should scroll the matching page into view.
   // The `lastObservedPage` ref discriminates these from observer-driven
   // updates so we don't fight our own scroll-tracking.
@@ -2552,7 +2540,7 @@ function WebtoonView({
   return (
     <main
       ref={containerRef}
-      className="flex min-h-screen flex-col items-center pt-(--reader-top) pb-(--safe-bottom)"
+      className="flex min-h-screen flex-col items-center pt-(--reader-top) pb-(--reader-bottom)"
     >
       {Array.from({ length: totalPages }, (_, i) => {
         const within = i >= mountWindow.start && i <= mountWindow.end;

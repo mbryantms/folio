@@ -17,11 +17,11 @@
  *     Next compiler reads it from there.
  *  2. Import `X` from `./lazy` instead of `./X` at the call site.
  *  3. Decide when it mounts:
- *     - **Always-mounted overlays that start off-screen** (chrome, page
- *       strip, marker overlay): render it unconditionally. With
+ *     - **Always-mounted overlays that start off-screen** (chrome,
+ *       marker overlay): render it unconditionally. With
  *       `ssr: false` the server and the hydration pass render the (null)
  *       fallback and the chunk loads right after hydration. Both the
- *       chrome and the strip already start `data-state="closed"` and slide
+ *       chrome already starts `data-state="closed"` and slides
  *       in after the first frame, so nothing visible is lost.
  *     - **Open-on-demand surfaces** (end-of-issue card, settings, editor,
  *       sheets): mount on first open and keep mounted so exit animations
@@ -103,14 +103,6 @@ export const preloadReaderChrome = () => import("./ReaderChrome");
  *  after the first frame, so it is not part of the first paint. */
 export const ReaderChrome = dynamic(
   () => import("./ReaderChrome").then((m) => m.ReaderChrome),
-  { ssr: false },
-);
-
-export const preloadPageStrip = () => import("./PageStrip");
-/** Bottom thumbnail strip. Same closed-then-slide-in entrance as the
- *  chrome; hidden entirely unless the user has it enabled. */
-export const PageStrip = dynamic(
-  () => import("./PageStrip").then((m) => m.PageStrip),
   { ssr: false },
 );
 

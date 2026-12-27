@@ -22,7 +22,6 @@ const seed = (issueId: string, initialPage: number, totalPages = 24) =>
     initialDirection: "ltr",
     initialViewMode: "single",
     initialFitMode: "width",
-    initialPageStripVisible: false,
     initialCoverSolo: true,
     serverSeriesPrefs: null,
     serverAccountPrefs: null,
