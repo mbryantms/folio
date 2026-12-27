@@ -85,7 +85,7 @@ ort = { workspace = true }
 ndarray = { workspace = true }
 hf-hub = { workspace = true }
 # Exclusive, self-removing temp files for OCR model downloads.
-tempfile = "3"
+tempfile = { workspace = true }
 webp = { workspace = true }
 fast_image_resize = { workspace = true }
 rayon = { workspace = true }
