@@ -13,6 +13,19 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.97.0](https://github.com/mbryantms/folio/compare/v0.96.8...v0.97.0) (2026-12-27)
+
+
+### Added
+
+* **reader:** replace the page strip with a page line ([#2114](https://github.com/mbryantms/folio/issues/2114)) ([94abce4](https://github.com/mbryantms/folio/commit/94abce463db947986847ca74a9f39a745236f715))
+* **web:** add a page wall to the reader ([#2111](https://github.com/mbryantms/folio/issues/2111)) ([6febe77](https://github.com/mbryantms/folio/commit/6febe773407ea381c0da93fc70f50cb5fc4cf802))
+
+
+### Fixed
+
+* **reader:** keep the chosen page while a webtoon jump scrolls ([#2112](https://github.com/mbryantms/folio/issues/2112)) ([439faed](https://github.com/mbryantms/folio/commit/439faed590c5a9375b2bddeb7c0419da9a807acf))
+
 ## [0.96.8](https://github.com/mbryantms/folio/compare/v0.96.7...v0.96.8) (2026-12-27)
 
 
