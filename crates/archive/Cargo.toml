@@ -22,7 +22,7 @@ sevenz-rust2 = { workspace = true }
 [dev-dependencies]
 # `compress` only for tests: synthesize bombs / hostile names on the fly.
 sevenz-rust2 = { workspace = true, features = ["compress"] }
-tempfile = "3"
+tempfile = { workspace = true }
 tar = { workspace = true }
 
 [lints]

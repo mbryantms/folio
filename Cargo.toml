@@ -16,7 +16,6 @@ members = [
 edition = "2024"
 rust-version = "1.96"
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/mbryantms/folio"
 # Internal-only crates — `publish = false` so cargo-deny's wildcard-path
 # exemption (`allow-wildcard-paths`) applies. Without this, deny flags
 # every `{ path = "../foo" }` workspace dependency as a wildcard violation
@@ -85,7 +84,6 @@ sea-orm-migration = { version = "2.0", features = ["sqlx-postgres", "runtime-tok
 # Serialization
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-serde_with = "3"
 
 # Validation — audit-remediation M9 (per decision #5). `derive` is the
 # attribute macro that powers `#[derive(garde::Validate)]`.
@@ -141,7 +139,6 @@ notify-debouncer-full = { version = "0.8", default-features = false }
 rustix = { version = "1", default-features = false, features = ["fs", "std"] }
 tempfile = "3"
 natord = "1.0.9"
-mime_guess = "2.0"
 image ={ version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 # Image-processing kernels (median filter for the page-editor despeckle
 # transform). Pinned to the `image` 0.25 line.
@@ -236,7 +233,6 @@ governor = "0.10"
 
 # Misc
 url = "2.5"
-percent-encoding = "2.3"
 quick-xml = { version = "0.43", features = ["serialize"] }
 slug = "0.1"
 ipnet = "2.10"
