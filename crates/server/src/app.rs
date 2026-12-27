@@ -120,9 +120,13 @@ pub fn build_openapi_router_with(timeouts: RouteTimeouts) -> OpenApiRouter<AppSt
         .merge(OpenApiRouter::from(api::meta::routes()))
         // auth::local and auth::ws_ticket: routes-only in `bare` (canonical
         // spec entry lives in the `api` group below).
-        .merge(OpenApiRouter::from(axum::Router::from(auth::local::routes())))
+        .merge(OpenApiRouter::from(axum::Router::from(
+            auth::local::routes(),
+        )))
         .merge(OpenApiRouter::from(auth::oidc::routes()))
-        .merge(OpenApiRouter::from(axum::Router::from(auth::ws_ticket::routes())))
+        .merge(OpenApiRouter::from(axum::Router::from(
+            auth::ws_ticket::routes(),
+        )))
         .merge(OpenApiRouter::from(api::ws_scan_events::routes()))
         // Bare (un-prefixed) browser navigation: `/issues/{id}` → 303 to the
         // canonical slug URL. Has a `#[utoipa::path]`, so merged unwrapped to
@@ -136,8 +140,12 @@ pub fn build_openapi_router_with(timeouts: RouteTimeouts) -> OpenApiRouter<AppSt
         // authenticates (`AppPasswordSurface`). The marker is layered onto
         // each router *before* the merge, so it covers that router's
         // routes and nothing merged alongside them.
-        .merge(OpenApiRouter::from(reader_surface(api::page_bytes::routes())))
-        .merge(OpenApiRouter::from(reader_surface(api::thumbnails::routes())))
+        .merge(OpenApiRouter::from(reader_surface(
+            api::page_bytes::routes(),
+        )))
+        .merge(OpenApiRouter::from(reader_surface(
+            api::thumbnails::routes(),
+        )))
         .merge(OpenApiRouter::from(reader_surface(api::opds::routes())))
         .merge(OpenApiRouter::from(reader_surface(api::opds_v2::routes())))
         .merge(OpenApiRouter::from(reader_surface(
@@ -850,7 +858,9 @@ pub fn router_with_timeouts(state: AppState, timeouts: RouteTimeouts) -> Router 
         // security_headers / metrics like any other. Without this, a handler
         // panic escapes to stderr and drops the connection — invisible to the
         // JSON log stream, the /admin/logs ring buffer, and the client.
-        .layer(tower_http::catch_panic::CatchPanicLayer::custom(handle_panic))
+        .layer(tower_http::catch_panic::CatchPanicLayer::custom(
+            handle_panic,
+        ))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             auth::csrf::require_csrf,
@@ -871,9 +881,9 @@ pub fn router_with_timeouts(state: AppState, timeouts: RouteTimeouts) -> Router 
         .layer(deny_all_cors())
         // The access-token verifier the per-user rate-limit key reads
         // (`rate_limit::UserKey`); a key extractor can't reach `AppState`.
-        .layer(axum::Extension(crate::middleware::rate_limit::RateLimitIdentity(
-            state.jwt_keys.clone(),
-        )))
+        .layer(axum::Extension(
+            crate::middleware::rate_limit::RateLimitIdentity(state.jwt_keys.clone()),
+        ))
         // Order matters: outermost wraps innermost. `set_context` needs to run
         // before handlers so `Request::extensions::get::<RequestContext>()`
         // works inside extractors and handlers.

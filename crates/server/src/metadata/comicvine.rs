@@ -1152,317 +1152,6 @@ fn redact_api_key(s: &str) -> String {
     out
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parses_cv_dates() {
-        assert_eq!(
-            parse_date(&Some("2024-01-15".into())),
-            Some(NaiveDate::from_ymd_opt(2024, 1, 15).unwrap()),
-        );
-        assert!(parse_date(&Some("not-a-date".into())).is_none());
-        assert!(parse_date(&None).is_none());
-        assert!(parse_date(&Some("".into())).is_none());
-    }
-
-    #[test]
-    fn redact_api_key_strips_secret_from_error_strings() {
-        let secret = "0123456789abcdef0123456789abcdef01234567";
-        // Mid-URL with a trailing param.
-        let s = format!(
-            "error sending request for url (https://comicvine.example/api/issue/?api_key={secret}&format=json)"
-        );
-        let out = redact_api_key(&s);
-        assert!(!out.contains(secret), "key leaked: {out}");
-        assert!(out.contains("api_key=REDACTED"));
-        assert!(out.contains("&format=json"), "non-secret params preserved");
-
-        // Key at end of string (no trailing '&').
-        let s2 = format!("https://comicvine.example/?api_key={secret}");
-        let out2 = redact_api_key(&s2);
-        assert!(!out2.contains(secret));
-        assert!(out2.ends_with("api_key=REDACTED"));
-
-        // No key present — unchanged.
-        assert_eq!(
-            redact_api_key("plain transport error"),
-            "plain transport error"
-        );
-    }
-
-    #[test]
-    fn parses_cv_aliases_newline_delimited() {
-        let v = split_aliases(&Some("Spider-Man\nWebslinger\n  Wall-Crawler  ".into()));
-        assert_eq!(v, vec!["Spider-Man", "Webslinger", "Wall-Crawler"]);
-    }
-
-    #[test]
-    fn picks_largest_image() {
-        let img = Some(CvImage {
-            icon_url: Some("icon".into()),
-            medium_url: Some("medium".into()),
-            screen_url: Some("screen".into()),
-            super_url: Some("super".into()),
-            original_url: Some("original".into()),
-            thumb_url: Some("thumb".into()),
-        });
-        let (chosen, alts) = best_image_url(&img);
-        assert_eq!(chosen.as_deref(), Some("super"));
-        assert!(alts.contains(&"original".to_owned()));
-        assert!(alts.contains(&"medium".to_owned()));
-    }
-
-    #[test]
-    fn falls_back_when_super_missing() {
-        let img = Some(CvImage {
-            icon_url: Some("icon".into()),
-            medium_url: None,
-            screen_url: None,
-            super_url: None,
-            original_url: Some("original".into()),
-            thumb_url: None,
-        });
-        let (chosen, alts) = best_image_url(&img);
-        assert_eq!(chosen.as_deref(), Some("original"));
-        assert_eq!(alts, vec!["icon".to_owned()]);
-    }
-
-    #[test]
-    fn maps_cv_volume_to_candidate() {
-        let v = CvVolume {
-            id: Some(12345),
-            name: Some("Saga".into()),
-            start_year: Some("2012".into()),
-            publisher: Some(CvNamedRef {
-                id: Some(99),
-                name: Some("Image Comics".into()),
-                site_detail_url: None,
-            }),
-            deck: Some("Sci-fi epic".into()),
-            description: None,
-            image: None,
-            count_of_issues: Some(60),
-            site_detail_url: Some("https://comicvine.gamespot.com/volume/4050-12345/".into()),
-            date_last_updated: Some("2024-01-15 12:34:56".into()),
-            aliases: None,
-        };
-        let c = cv_volume_to_candidate(&v).unwrap();
-        assert_eq!(c.source, Source::ComicVine);
-        assert_eq!(c.external_id, "12345");
-        assert_eq!(c.name, "Saga");
-        assert_eq!(c.year, Some(2012));
-        assert_eq!(c.publisher.as_deref(), Some("Image Comics"));
-        assert_eq!(c.issue_count, Some(60));
-        // WP-5.6: an ongoing name + non-"Collects" deck → no format.
-        assert_eq!(c.format, None);
-    }
-
-    #[test]
-    fn infers_cv_volume_format_from_name_and_deck() {
-        let vol = |name: &str, deck: Option<&str>| CvVolume {
-            id: Some(1),
-            name: Some(name.into()),
-            start_year: Some("2012".into()),
-            publisher: None,
-            deck: deck.map(str::to_owned),
-            description: None,
-            image: None,
-            count_of_issues: None,
-            site_detail_url: None,
-            date_last_updated: None,
-            aliases: None,
-        };
-        let c = cv_volume_to_candidate(&vol("Saga", Some("Collects #1-6."))).unwrap();
-        assert_eq!(c.format.as_deref(), Some("TPB"));
-        let c = cv_volume_to_candidate(&vol("X-Men Annual", None)).unwrap();
-        assert_eq!(c.format.as_deref(), Some("Annual"));
-        assert_eq!(
-            cv_volume_to_candidate(&vol("Saga", None)).unwrap().format,
-            None
-        );
-        // Matching only (owner decision): never written on apply.
-        for (name, deck) in [("Saga", Some("Collects #1-6.")), ("X-Men Annual", None)] {
-            let m = cv_volume_to_metadata(vol(name, deck));
-            assert_eq!(m.format, None, "{name}");
-            assert_eq!(m.series_type, None, "{name}");
-        }
-    }
-
-    #[test]
-    fn issue_metadata_explodes_multi_role_credits() {
-        let issue = CvIssue {
-            id: Some(1),
-            name: None,
-            issue_number: Some("1".into()),
-            cover_date: None,
-            store_date: None,
-            deck: None,
-            description: None,
-            image: None,
-            associated_images: None,
-            person_credits: Some(vec![CvPersonCredit {
-                id: Some(7),
-                name: Some("Brian K. Vaughan".into()),
-                role: Some("writer, cover".into()),
-                site_detail_url: None,
-            }]),
-            character_credits: None,
-            team_credits: None,
-            location_credits: None,
-            concept_credits: None,
-            object_credits: None,
-            story_arc_credits: None,
-            first_appearance_characters: None,
-            first_appearance_teams: None,
-            first_appearance_locations: None,
-            first_appearance_concepts: None,
-            first_appearance_objects: None,
-            first_appearance_storyarcs: None,
-            characters_died_in: None,
-            teams_disbanded_in: None,
-            volume: None,
-            site_detail_url: None,
-            date_last_updated: None,
-            aliases: None,
-        };
-        let m = cv_issue_to_metadata(issue);
-        assert_eq!(m.credits.len(), 2);
-        // Roles are canonicalized to the ComicInfo standard names —
-        // CV's `"cover"` becomes `"CoverArtist"`. The composer's
-        // per-role filter relies on this; assert it here so we catch
-        // regressions in the mapping at the provider boundary.
-        assert!(m.credits.iter().any(|c| c.role == "Writer"));
-        assert!(m.credits.iter().any(|c| c.role == "CoverArtist"));
-        assert!(m.credits.iter().all(|c| c.name == "Brian K. Vaughan"));
-        // Both credits carry the CV person id.
-        assert!(m.credits.iter().all(|c| c.identifiers.len() == 1));
-    }
-
-    /// Minimal CvIssue with everything empty — keeps the
-    /// variant/first-appearance tests focused on the fields under test.
-    fn empty_issue(id: i64) -> CvIssue {
-        CvIssue {
-            id: Some(id),
-            name: None,
-            issue_number: Some("1".into()),
-            cover_date: None,
-            store_date: None,
-            deck: None,
-            description: None,
-            image: None,
-            associated_images: None,
-            person_credits: None,
-            character_credits: None,
-            team_credits: None,
-            location_credits: None,
-            concept_credits: None,
-            object_credits: None,
-            story_arc_credits: None,
-            first_appearance_characters: None,
-            first_appearance_teams: None,
-            first_appearance_locations: None,
-            first_appearance_concepts: None,
-            first_appearance_objects: None,
-            first_appearance_storyarcs: None,
-            characters_died_in: None,
-            teams_disbanded_in: None,
-            volume: None,
-            site_detail_url: None,
-            date_last_updated: None,
-            aliases: None,
-        }
-    }
-
-    fn named(id: i64, name: &str) -> CvNamedRef {
-        CvNamedRef {
-            id: Some(id),
-            name: Some(name.into()),
-            site_detail_url: None,
-        }
-    }
-
-    #[test]
-    fn maps_associated_images_to_variants() {
-        let mut issue = empty_issue(1);
-        issue.associated_images = Some(vec![
-            CvAltImage {
-                original_url: Some("https://cdn/variant-a.jpg".into()),
-                id: Some(501),
-                caption: Some("  Cover B by Artist  ".into()),
-                image_tags: Some("Cover".into()),
-            },
-            CvAltImage {
-                // No usable URL → dropped.
-                original_url: Some("   ".into()),
-                id: Some(502),
-                caption: None,
-                image_tags: None,
-            },
-            CvAltImage {
-                original_url: Some("https://cdn/variant-c.jpg".into()),
-                id: None,
-                caption: None,
-                image_tags: None,
-            },
-        ]);
-        let m = cv_issue_to_metadata(issue);
-        assert_eq!(m.variants.len(), 2, "blank-URL variant should be dropped");
-        let first = &m.variants[0];
-        assert_eq!(
-            first.image_url.as_deref(),
-            Some("https://cdn/variant-a.jpg")
-        );
-        assert_eq!(first.label.as_deref(), Some("Cover B by Artist"));
-        assert_eq!(first.identifiers.len(), 1);
-        assert_eq!(first.identifiers[0].source, Source::ComicVine);
-        assert_eq!(first.identifiers[0].id, "501");
-        // URL-only variant with no CV id keeps the URL but carries no id.
-        let second = &m.variants[1];
-        assert_eq!(
-            second.image_url.as_deref(),
-            Some("https://cdn/variant-c.jpg")
-        );
-        assert!(second.identifiers.is_empty());
-        assert!(second.label.is_none());
-    }
-
-    #[test]
-    fn stamps_first_appearance_and_death_flags() {
-        let mut issue = empty_issue(1);
-        issue.character_credits = Some(vec![named(100, "Hazel"), named(101, "The Stalk")]);
-        issue.team_credits = Some(vec![named(200, "The Heralds"), named(201, "Wreath")]);
-        issue.location_credits = Some(vec![named(300, "Cleave")]);
-        // Hazel is a first appearance; The Stalk dies here.
-        issue.first_appearance_characters = Some(vec![named(100, "Hazel")]);
-        issue.characters_died_in = Some(vec![named(101, "The Stalk")]);
-        // The Heralds first appear; Wreath disbands here.
-        issue.first_appearance_teams = Some(vec![named(200, "The Heralds")]);
-        issue.teams_disbanded_in = Some(vec![named(201, "Wreath")]);
-        issue.first_appearance_locations = Some(vec![named(300, "Cleave")]);
-
-        let m = cv_issue_to_metadata(issue);
-
-        let hazel = m.characters.iter().find(|c| c.name == "Hazel").unwrap();
-        assert!(hazel.is_first_appearance);
-        assert_eq!(hazel.died_in_issue, Some(false));
-        let stalk = m.characters.iter().find(|c| c.name == "The Stalk").unwrap();
-        assert!(!stalk.is_first_appearance);
-        assert_eq!(stalk.died_in_issue, Some(true));
-
-        let heralds = m.teams.iter().find(|t| t.name == "The Heralds").unwrap();
-        assert!(heralds.is_first_appearance);
-        assert_eq!(heralds.disbanded_in_issue, Some(false));
-        let wreath = m.teams.iter().find(|t| t.name == "Wreath").unwrap();
-        assert!(!wreath.is_first_appearance);
-        assert_eq!(wreath.disbanded_in_issue, Some(true));
-
-        let cleave = m.locations.iter().find(|l| l.name == "Cleave").unwrap();
-        assert!(cleave.is_first_appearance);
-    }
-}
-
 // ───────── entity records (character / team / location / story arc / creator) ─────────
 //
 // The landing pages' "wiki" block. One detail request per entity (or a
@@ -1803,5 +1492,316 @@ impl ComicVineClient {
                 })
             })
             .collect())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_cv_dates() {
+        assert_eq!(
+            parse_date(&Some("2024-01-15".into())),
+            Some(NaiveDate::from_ymd_opt(2024, 1, 15).unwrap()),
+        );
+        assert!(parse_date(&Some("not-a-date".into())).is_none());
+        assert!(parse_date(&None).is_none());
+        assert!(parse_date(&Some("".into())).is_none());
+    }
+
+    #[test]
+    fn redact_api_key_strips_secret_from_error_strings() {
+        let secret = "0123456789abcdef0123456789abcdef01234567";
+        // Mid-URL with a trailing param.
+        let s = format!(
+            "error sending request for url (https://comicvine.example/api/issue/?api_key={secret}&format=json)"
+        );
+        let out = redact_api_key(&s);
+        assert!(!out.contains(secret), "key leaked: {out}");
+        assert!(out.contains("api_key=REDACTED"));
+        assert!(out.contains("&format=json"), "non-secret params preserved");
+
+        // Key at end of string (no trailing '&').
+        let s2 = format!("https://comicvine.example/?api_key={secret}");
+        let out2 = redact_api_key(&s2);
+        assert!(!out2.contains(secret));
+        assert!(out2.ends_with("api_key=REDACTED"));
+
+        // No key present — unchanged.
+        assert_eq!(
+            redact_api_key("plain transport error"),
+            "plain transport error"
+        );
+    }
+
+    #[test]
+    fn parses_cv_aliases_newline_delimited() {
+        let v = split_aliases(&Some("Spider-Man\nWebslinger\n  Wall-Crawler  ".into()));
+        assert_eq!(v, vec!["Spider-Man", "Webslinger", "Wall-Crawler"]);
+    }
+
+    #[test]
+    fn picks_largest_image() {
+        let img = Some(CvImage {
+            icon_url: Some("icon".into()),
+            medium_url: Some("medium".into()),
+            screen_url: Some("screen".into()),
+            super_url: Some("super".into()),
+            original_url: Some("original".into()),
+            thumb_url: Some("thumb".into()),
+        });
+        let (chosen, alts) = best_image_url(&img);
+        assert_eq!(chosen.as_deref(), Some("super"));
+        assert!(alts.contains(&"original".to_owned()));
+        assert!(alts.contains(&"medium".to_owned()));
+    }
+
+    #[test]
+    fn falls_back_when_super_missing() {
+        let img = Some(CvImage {
+            icon_url: Some("icon".into()),
+            medium_url: None,
+            screen_url: None,
+            super_url: None,
+            original_url: Some("original".into()),
+            thumb_url: None,
+        });
+        let (chosen, alts) = best_image_url(&img);
+        assert_eq!(chosen.as_deref(), Some("original"));
+        assert_eq!(alts, vec!["icon".to_owned()]);
+    }
+
+    #[test]
+    fn maps_cv_volume_to_candidate() {
+        let v = CvVolume {
+            id: Some(12345),
+            name: Some("Saga".into()),
+            start_year: Some("2012".into()),
+            publisher: Some(CvNamedRef {
+                id: Some(99),
+                name: Some("Image Comics".into()),
+                site_detail_url: None,
+            }),
+            deck: Some("Sci-fi epic".into()),
+            description: None,
+            image: None,
+            count_of_issues: Some(60),
+            site_detail_url: Some("https://comicvine.gamespot.com/volume/4050-12345/".into()),
+            date_last_updated: Some("2024-01-15 12:34:56".into()),
+            aliases: None,
+        };
+        let c = cv_volume_to_candidate(&v).unwrap();
+        assert_eq!(c.source, Source::ComicVine);
+        assert_eq!(c.external_id, "12345");
+        assert_eq!(c.name, "Saga");
+        assert_eq!(c.year, Some(2012));
+        assert_eq!(c.publisher.as_deref(), Some("Image Comics"));
+        assert_eq!(c.issue_count, Some(60));
+        // WP-5.6: an ongoing name + non-"Collects" deck → no format.
+        assert_eq!(c.format, None);
+    }
+
+    #[test]
+    fn infers_cv_volume_format_from_name_and_deck() {
+        let vol = |name: &str, deck: Option<&str>| CvVolume {
+            id: Some(1),
+            name: Some(name.into()),
+            start_year: Some("2012".into()),
+            publisher: None,
+            deck: deck.map(str::to_owned),
+            description: None,
+            image: None,
+            count_of_issues: None,
+            site_detail_url: None,
+            date_last_updated: None,
+            aliases: None,
+        };
+        let c = cv_volume_to_candidate(&vol("Saga", Some("Collects #1-6."))).unwrap();
+        assert_eq!(c.format.as_deref(), Some("TPB"));
+        let c = cv_volume_to_candidate(&vol("X-Men Annual", None)).unwrap();
+        assert_eq!(c.format.as_deref(), Some("Annual"));
+        assert_eq!(
+            cv_volume_to_candidate(&vol("Saga", None)).unwrap().format,
+            None
+        );
+        // Matching only (owner decision): never written on apply.
+        for (name, deck) in [("Saga", Some("Collects #1-6.")), ("X-Men Annual", None)] {
+            let m = cv_volume_to_metadata(vol(name, deck));
+            assert_eq!(m.format, None, "{name}");
+            assert_eq!(m.series_type, None, "{name}");
+        }
+    }
+
+    #[test]
+    fn issue_metadata_explodes_multi_role_credits() {
+        let issue = CvIssue {
+            id: Some(1),
+            name: None,
+            issue_number: Some("1".into()),
+            cover_date: None,
+            store_date: None,
+            deck: None,
+            description: None,
+            image: None,
+            associated_images: None,
+            person_credits: Some(vec![CvPersonCredit {
+                id: Some(7),
+                name: Some("Brian K. Vaughan".into()),
+                role: Some("writer, cover".into()),
+                site_detail_url: None,
+            }]),
+            character_credits: None,
+            team_credits: None,
+            location_credits: None,
+            concept_credits: None,
+            object_credits: None,
+            story_arc_credits: None,
+            first_appearance_characters: None,
+            first_appearance_teams: None,
+            first_appearance_locations: None,
+            first_appearance_concepts: None,
+            first_appearance_objects: None,
+            first_appearance_storyarcs: None,
+            characters_died_in: None,
+            teams_disbanded_in: None,
+            volume: None,
+            site_detail_url: None,
+            date_last_updated: None,
+            aliases: None,
+        };
+        let m = cv_issue_to_metadata(issue);
+        assert_eq!(m.credits.len(), 2);
+        // Roles are canonicalized to the ComicInfo standard names —
+        // CV's `"cover"` becomes `"CoverArtist"`. The composer's
+        // per-role filter relies on this; assert it here so we catch
+        // regressions in the mapping at the provider boundary.
+        assert!(m.credits.iter().any(|c| c.role == "Writer"));
+        assert!(m.credits.iter().any(|c| c.role == "CoverArtist"));
+        assert!(m.credits.iter().all(|c| c.name == "Brian K. Vaughan"));
+        // Both credits carry the CV person id.
+        assert!(m.credits.iter().all(|c| c.identifiers.len() == 1));
+    }
+
+    /// Minimal CvIssue with everything empty — keeps the
+    /// variant/first-appearance tests focused on the fields under test.
+    fn empty_issue(id: i64) -> CvIssue {
+        CvIssue {
+            id: Some(id),
+            name: None,
+            issue_number: Some("1".into()),
+            cover_date: None,
+            store_date: None,
+            deck: None,
+            description: None,
+            image: None,
+            associated_images: None,
+            person_credits: None,
+            character_credits: None,
+            team_credits: None,
+            location_credits: None,
+            concept_credits: None,
+            object_credits: None,
+            story_arc_credits: None,
+            first_appearance_characters: None,
+            first_appearance_teams: None,
+            first_appearance_locations: None,
+            first_appearance_concepts: None,
+            first_appearance_objects: None,
+            first_appearance_storyarcs: None,
+            characters_died_in: None,
+            teams_disbanded_in: None,
+            volume: None,
+            site_detail_url: None,
+            date_last_updated: None,
+            aliases: None,
+        }
+    }
+
+    fn named(id: i64, name: &str) -> CvNamedRef {
+        CvNamedRef {
+            id: Some(id),
+            name: Some(name.into()),
+            site_detail_url: None,
+        }
+    }
+
+    #[test]
+    fn maps_associated_images_to_variants() {
+        let mut issue = empty_issue(1);
+        issue.associated_images = Some(vec![
+            CvAltImage {
+                original_url: Some("https://cdn/variant-a.jpg".into()),
+                id: Some(501),
+                caption: Some("  Cover B by Artist  ".into()),
+                image_tags: Some("Cover".into()),
+            },
+            CvAltImage {
+                // No usable URL → dropped.
+                original_url: Some("   ".into()),
+                id: Some(502),
+                caption: None,
+                image_tags: None,
+            },
+            CvAltImage {
+                original_url: Some("https://cdn/variant-c.jpg".into()),
+                id: None,
+                caption: None,
+                image_tags: None,
+            },
+        ]);
+        let m = cv_issue_to_metadata(issue);
+        assert_eq!(m.variants.len(), 2, "blank-URL variant should be dropped");
+        let first = &m.variants[0];
+        assert_eq!(
+            first.image_url.as_deref(),
+            Some("https://cdn/variant-a.jpg")
+        );
+        assert_eq!(first.label.as_deref(), Some("Cover B by Artist"));
+        assert_eq!(first.identifiers.len(), 1);
+        assert_eq!(first.identifiers[0].source, Source::ComicVine);
+        assert_eq!(first.identifiers[0].id, "501");
+        // URL-only variant with no CV id keeps the URL but carries no id.
+        let second = &m.variants[1];
+        assert_eq!(
+            second.image_url.as_deref(),
+            Some("https://cdn/variant-c.jpg")
+        );
+        assert!(second.identifiers.is_empty());
+        assert!(second.label.is_none());
+    }
+
+    #[test]
+    fn stamps_first_appearance_and_death_flags() {
+        let mut issue = empty_issue(1);
+        issue.character_credits = Some(vec![named(100, "Hazel"), named(101, "The Stalk")]);
+        issue.team_credits = Some(vec![named(200, "The Heralds"), named(201, "Wreath")]);
+        issue.location_credits = Some(vec![named(300, "Cleave")]);
+        // Hazel is a first appearance; The Stalk dies here.
+        issue.first_appearance_characters = Some(vec![named(100, "Hazel")]);
+        issue.characters_died_in = Some(vec![named(101, "The Stalk")]);
+        // The Heralds first appear; Wreath disbands here.
+        issue.first_appearance_teams = Some(vec![named(200, "The Heralds")]);
+        issue.teams_disbanded_in = Some(vec![named(201, "Wreath")]);
+        issue.first_appearance_locations = Some(vec![named(300, "Cleave")]);
+
+        let m = cv_issue_to_metadata(issue);
+
+        let hazel = m.characters.iter().find(|c| c.name == "Hazel").unwrap();
+        assert!(hazel.is_first_appearance);
+        assert_eq!(hazel.died_in_issue, Some(false));
+        let stalk = m.characters.iter().find(|c| c.name == "The Stalk").unwrap();
+        assert!(!stalk.is_first_appearance);
+        assert_eq!(stalk.died_in_issue, Some(true));
+
+        let heralds = m.teams.iter().find(|t| t.name == "The Heralds").unwrap();
+        assert!(heralds.is_first_appearance);
+        assert_eq!(heralds.disbanded_in_issue, Some(false));
+        let wreath = m.teams.iter().find(|t| t.name == "Wreath").unwrap();
+        assert!(!wreath.is_first_appearance);
+        assert_eq!(wreath.disbanded_in_issue, Some(true));
+
+        let cleave = m.locations.iter().find(|l| l.name == "Cleave").unwrap();
+        assert!(cleave.is_first_appearance);
     }
 }

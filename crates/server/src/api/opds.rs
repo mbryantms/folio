@@ -153,7 +153,10 @@ pub fn routes() -> Router<AppState> {
         // M5 — PSE (Page Streaming Extension). Sig-auth only: no
         // CurrentUser extractor on the handler, the URL itself carries
         // the bearer (`?u=&exp=&sig=`).
-        .route("/opds/pse/{issue_id}/{n}", get(crate::api::opds_pse::stream))
+        .route(
+            "/opds/pse/{issue_id}/{n}",
+            get(crate::api::opds_pse::stream),
+        )
         // M7 — progress sync. `read+progress`-scoped tokens (or cookie
         // users) can PUT progress; the KOReader sync shim accepts
         // KOReader's wire format and maps it onto the same upsert path.

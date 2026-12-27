@@ -46,7 +46,12 @@ impl MigrationTrait for Migration {
                 Table::create()
                     .table(ScanBatch::Table)
                     .if_not_exists()
-                    .col(ColumnDef::new(ScanBatch::Id).uuid().not_null().primary_key())
+                    .col(
+                        ColumnDef::new(ScanBatch::Id)
+                            .uuid()
+                            .not_null()
+                            .primary_key(),
+                    )
                     // Discriminator for future batch triggers; today always
                     // `scan_all`. Free text (no CHECK) so new kinds don't need
                     // a migration.
@@ -67,11 +72,7 @@ impl MigrationTrait for Migration {
                             .timestamp_with_time_zone()
                             .null(),
                     )
-                    .col(
-                        ColumnDef::new(ScanBatch::LibraryCount)
-                            .integer()
-                            .not_null(),
-                    )
+                    .col(ColumnDef::new(ScanBatch::LibraryCount).integer().not_null())
                     // `running` | `complete` | `partial_failed` | `failed`,
                     // derived as the member runs finish.
                     .col(ColumnDef::new(ScanBatch::State).text().not_null())

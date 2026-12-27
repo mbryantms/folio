@@ -72,10 +72,7 @@ pub fn routes() -> OpenApiRouter<AppState> {
         // they predate the `/me/progress/bulk` endpoints below and are kept
         // as a transitional surface. Register them as plain routes so the
         // spec only documents the bulk shape clients should target.
-        .route(
-            "/progress",
-            axum::routing::post(upsert).get(list),
-        )
+        .route("/progress", axum::routing::post(upsert).get(list))
         .routes(routes!(upsert_series))
         .routes(routes!(upsert_series_matching))
         .routes(routes!(upsert_bulk))
