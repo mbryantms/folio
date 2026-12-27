@@ -210,7 +210,7 @@ updates the issue page's record when one is cached.
 
 ## What this deliberately changes
 
-Before WP-1.3 the last write won. A jump back through the page strip used
+Before WP-1.3 the last write won. A jump back through the reader used
 to move the resume point backwards; it no longer does (the furthest page
 wins). Use **Read from beginning** for a re-read, or **Mark as unread** to
 reset the position.

@@ -38,7 +38,7 @@ function offsetOf(el: HTMLElement): number {
  * Two-way link between the webtoon scroll position and `currentPage`:
  *
  * - scrolling reports the most visible `[data-page-idx]` slot via `setPage`;
- * - a `currentPage` set from elsewhere (page strip, jump box, keyboard,
+ * - a `currentPage` set from elsewhere (page line, jump box, keyboard,
  *   resume) scrolls that page to the top.
  *
  * A jump owns `currentPage` until it has finished. The smooth scroll sweeps

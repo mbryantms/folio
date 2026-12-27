@@ -1,14 +1,13 @@
 import type { Direction } from "./detect";
 
 /**
- * Pure geometry + key mapping behind the reader's page scrubber
- * (`PageScrubber.tsx`): the bar along the bottom edge of the reader
- * chrome that jumps to a page, with a floating thumbnail preview of the
- * page under the pointer.
+ * Pure geometry + key mapping behind the reader's page line
+ * (`EdgeLine.tsx`): the ticks along the bottom edge that jump to a page,
+ * with thumbnails rising around the pointer.
  *
  * Pages are 0-based here (the store's `currentPage`); the UI shows them
  * 1-based. In RTL the bar runs right to left — page 1 sits at the right
- * edge, matching the progress fill and the page strip.
+ * edge, matching the progress fill.
  */
 
 function clamp(n: number, lo: number, hi: number): number {
@@ -45,8 +44,8 @@ export function scrubPageX(
   return (direction === "rtl" ? 1 - f : f) * width;
 }
 
-/** Left edge (px) of a preview card of `cardWidth` centred on `x`, kept
- *  `margin` px inside a bar of `width`. */
+/** Left edge (px) of the preview fan's middle card (`cardWidth` wide)
+ *  centred on `x`, kept `margin` px inside a line of `width`. */
 export function scrubPreviewLeft(
   x: number,
   cardWidth: number,
@@ -58,7 +57,7 @@ export function scrubPreviewLeft(
 }
 
 /**
- * Target page for a key pressed on the focused scrubber, or `null` when
+ * Target page for a key pressed on the focused line, or `null` when
  * the key isn't the slider's. `visible` is the span on screen (one page,
  * or a double-page spread): forward steps count from its last page and
  * backward steps from its first, so one press always leaves the spread.
@@ -105,4 +104,39 @@ export function scrubKeyTarget(
   }
   const from = delta > 0 ? visible.last : visible.first;
   return clamp(from + delta, 0, totalPages - 1);
+}
+
+/** Narrowest gap (px) at which one tick per page still reads as ticks. */
+export const MIN_TICK_GAP_PX = 4;
+
+/** Whether a line of `width` px has room for one tick per page; a longer
+ *  issue gets a continuous bar. */
+export function scrubShowsTicks(totalPages: number, width: number): boolean {
+  return totalPages > 1 && width / (totalPages - 1) >= MIN_TICK_GAP_PX;
+}
+
+/** How fast the scrub follows the finger, by how far above the line it
+ *  is: raising it slows the scrub so single pages stay reachable. */
+export function scrubRate(rise: number): number {
+  if (rise < 60) return 1;
+  if (rise < 140) return 0.4;
+  return 0.15;
+}
+
+/**
+ * Next scrub position after the finger moved from `prevX` to `x` at `rate`.
+ * A slowed scrub falls behind the finger. Back at full rate it moves up to
+ * twice as fast until it has caught up, so it never leaps and both ends of
+ * the line stay reachable.
+ */
+export function scrubAdvance(
+  pos: number,
+  prevX: number,
+  x: number,
+  rate: number,
+): number {
+  const dx = x - prevX;
+  if (rate < 1) return pos + dx * rate;
+  const reach = Math.abs(dx);
+  return pos + dx + clamp(prevX - pos, -reach, reach);
 }

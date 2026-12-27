@@ -11010,7 +11010,6 @@ export interface components {
             default_cover_solo: boolean;
             default_fit_mode?: string | null;
             default_page_animation?: string | null;
-            default_page_strip: boolean;
             default_reading_direction?: string | null;
             default_view_mode?: string | null;
             density?: string | null;
@@ -11023,6 +11022,7 @@ export interface components {
             motion?: string | null;
             opds_progress_glyphs: boolean;
             opds_wtr_reorder: boolean;
+            reader_page_line?: string | null;
             /** Format: int32 */
             reading_idle_ms: number;
             /** Format: int32 */
@@ -13232,8 +13232,6 @@ export interface components {
             default_cover_solo: boolean;
             default_fit_mode?: components["schemas"]["FitMode"] | null;
             default_page_animation?: components["schemas"]["PageAnimation"] | null;
-            /** @description M4: when true the reader opens with the page strip visible. */
-            default_page_strip?: boolean;
             default_reading_direction?: components["schemas"]["ReadingDirection"] | null;
             default_view_mode?: components["schemas"]["ViewMode"] | null;
             density?: components["schemas"]["Density"] | null;
@@ -13305,6 +13303,7 @@ export interface components {
             reader_grayscale?: number | null;
             /** @description Night mode: the page surface is colour-inverted. */
             reader_invert?: boolean | null;
+            reader_page_line?: components["schemas"]["PageLine"] | null;
             /**
              * Format: double
              * @description CSS `sepia()` amount, 0..=1.
@@ -14344,6 +14343,12 @@ export interface components {
             page_count: number;
         };
         /**
+         * @description When the reader shows its page line (the ticks along the bottom edge):
+         *     `off` | `controls` (with the top bar) | `always`.
+         * @enum {string}
+         */
+        PageLine: "off" | "controls" | "always";
+        /**
          * @description One page-level operation. Ordinals are 0-based positions in the page
          *     list *as it stands when the op is applied* (ops are sequential).
          */
@@ -14506,7 +14511,6 @@ export interface components {
             default_cover_solo?: boolean | null;
             default_fit_mode?: components["schemas"]["FitMode"] | null;
             default_page_animation?: components["schemas"]["PageAnimation"] | null;
-            default_page_strip?: boolean | null;
             default_reading_direction?: components["schemas"]["ReadingDirection"] | null;
             default_view_mode?: components["schemas"]["ViewMode"] | null;
             density?: components["schemas"]["Density"] | null;
@@ -14555,6 +14559,7 @@ export interface components {
              */
             reader_grayscale?: number | null;
             reader_invert?: boolean | null;
+            reader_page_line?: components["schemas"]["PageLine"] | null;
             /**
              * Format: double
              * @description 0..=1.

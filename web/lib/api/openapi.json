@@ -25868,7 +25868,6 @@
         "type": "object",
         "description": "Raw preference columns off the `users` row. Token columns are exported\nas stored (`null` = \"no preference\").",
         "required": [
-          "default_page_strip",
           "default_cover_solo",
           "keybinds",
           "activity_tracking_enabled",
@@ -25914,9 +25913,6 @@
               "null"
             ]
           },
-          "default_page_strip": {
-            "type": "boolean"
-          },
           "default_reading_direction": {
             "type": [
               "string",
@@ -25960,6 +25956,12 @@
           },
           "opds_wtr_reorder": {
             "type": "boolean"
+          },
+          "reader_page_line": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "reading_idle_ms": {
             "type": "integer",
@@ -30961,10 +30963,6 @@
               }
             ]
           },
-          "default_page_strip": {
-            "type": "boolean",
-            "description": "M4: when true the reader opens with the page strip visible."
-          },
           "default_reading_direction": {
             "oneOf": [
               {
@@ -31094,6 +31092,17 @@
               "null"
             ],
             "description": "Night mode: the page surface is colour-inverted."
+          },
+          "reader_page_line": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageLine",
+                "description": "When the reader shows its page line. `null` = never chosen (shown\nwith the controls)."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "reader_sepia": {
             "type": [
@@ -33264,6 +33273,15 @@
           }
         }
       },
+      "PageLine": {
+        "type": "string",
+        "description": "When the reader shows its page line (the ticks along the bottom edge):\n`off` | `controls` (with the top bar) | `always`.",
+        "enum": [
+          "off",
+          "controls",
+          "always"
+        ]
+      },
       "PageOp": {
         "oneOf": [
           {
@@ -33691,12 +33709,6 @@
               }
             ]
           },
-          "default_page_strip": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
           "default_reading_direction": {
             "oneOf": [
               {
@@ -33809,6 +33821,17 @@
             "type": [
               "boolean",
               "null"
+            ]
+          },
+          "reader_page_line": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PageLine",
+                "description": "`null` clears the preference (back to `controls`)."
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "reader_sepia": {

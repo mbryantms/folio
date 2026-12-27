@@ -73,7 +73,7 @@ function snapshotPages(): PageSnap[] | null {
  * in single view, spread-group index in double view) then moves by exactly
  * one step in that direction, a layout effect measures the incoming page
  * and plays the curl over it before paint. Swipes never arm, so they keep
- * the regular page-turn animation; so do jumps (page strip, `g g`, …),
+ * the regular page-turn animation; so do jumps (page line, `g g`, …),
  * which never move by exactly one step after an arm.
  *
  * `skipTransition()` tells `usePageTransition` that the turn it is about to

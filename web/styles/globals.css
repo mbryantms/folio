@@ -285,6 +285,19 @@
    * leave above themselves. Equal to `--safe-top` in a browser tab; see
    * the standalone override below. */
   --reader-top: var(--safe-top);
+  /* The page line's lane (`EdgeLine.tsx`), above the home indicator. */
+  --page-line-h: 1.25rem;
+  /* Reader bottom inset: what pages leave below themselves. Includes the
+   * lane when the line always shows, so it never covers the art. */
+  --reader-bottom: var(--safe-bottom);
+  /* Where the reader's floating pills sit: above the line while it is up. */
+  --reader-overlay-bottom: var(--safe-bottom);
+}
+:root:has([data-page-line="always"]) {
+  --reader-bottom: calc(var(--safe-bottom) + var(--page-line-h));
+}
+:root:has([data-slot="page-line"][data-state="open"]) {
+  --reader-overlay-bottom: calc(var(--safe-bottom) + var(--page-line-h));
 }
 
 /* Phones and the sheet widths: the library shell has no topbar

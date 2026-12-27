@@ -1,14 +1,17 @@
 /**
- * Page scrubber geometry + keys (`lib/reader/scrub.ts`), including the
- * right-to-left bar.
+ * Page line geometry + keys (`lib/reader/scrub.ts`), including the
+ * right-to-left line.
  */
 import { describe, expect, it } from "vitest";
 import {
+  scrubAdvance,
   scrubFraction,
   scrubKeyTarget,
   scrubPageAt,
   scrubPageX,
   scrubPreviewLeft,
+  scrubRate,
+  scrubShowsTicks,
 } from "@/lib/reader/scrub";
 
 const rect = { left: 100, width: 1000 };
@@ -96,5 +99,41 @@ describe("scrubKeyTarget", () => {
   it("ignores other keys", () => {
     expect(scrubKeyTarget("a", one(3), 10, "ltr")).toBeNull();
     expect(scrubKeyTarget("Enter", one(3), 10, "ltr")).toBeNull();
+  });
+});
+
+describe("scrubShowsTicks", () => {
+  it("needs room for a tick per page", () => {
+    expect(scrubShowsTicks(24, 366)).toBe(true);
+    expect(scrubShowsTicks(200, 366)).toBe(false);
+    expect(scrubShowsTicks(200, 1400)).toBe(true);
+    expect(scrubShowsTicks(1, 366)).toBe(false);
+    // Not measured yet.
+    expect(scrubShowsTicks(24, 0)).toBe(false);
+  });
+});
+
+describe("slowed scrub", () => {
+  it("slows as the finger rises", () => {
+    expect(scrubRate(-10)).toBe(1);
+    expect(scrubRate(59)).toBe(1);
+    expect(scrubRate(100)).toBeLessThan(1);
+    expect(scrubRate(200)).toBeLessThan(scrubRate(100));
+  });
+
+  it("tracks the finger exactly at full rate", () => {
+    expect(scrubAdvance(50, 50, 80, 1)).toBe(80);
+    expect(scrubAdvance(80, 80, 60, 1)).toBe(60);
+  });
+
+  it("falls behind when slowed, then catches up without a leap", () => {
+    let pos = scrubAdvance(100, 100, 200, 0.4);
+    expect(pos).toBe(140);
+    // Back down without sideways travel: nothing moves.
+    expect(scrubAdvance(pos, 200, 200, 1)).toBe(140);
+    pos = scrubAdvance(pos, 200, 210, 1);
+    expect(pos).toBe(160);
+    for (let x = 220; x <= 300; x += 10) pos = scrubAdvance(pos, x - 10, x, 1);
+    expect(pos).toBe(300);
   });
 });

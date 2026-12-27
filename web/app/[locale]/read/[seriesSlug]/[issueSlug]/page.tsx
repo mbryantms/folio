@@ -228,7 +228,6 @@ export default async function ReadPage({
   let userDefaultDirection: Direction | null = null;
   let userDefaultFitMode: FitMode | null = null;
   let userDefaultViewMode: ViewMode | null = null;
-  let userDefaultPageStrip = false;
   let userDefaultPageAnimation: "off" | "slide" | "fade" | null = null;
   let userDefaultCoverSolo = true;
   // The account's global display prefs (F7). `null` when `/auth/me`
@@ -261,7 +260,6 @@ export default async function ReadPage({
     ) {
       userDefaultViewMode = me.default_view_mode;
     }
-    userDefaultPageStrip = me.default_page_strip === true;
     if (
       me.default_page_animation === "off" ||
       me.default_page_animation === "slide" ||
@@ -322,7 +320,6 @@ export default async function ReadPage({
         seriesReadingDirection={seriesReadingDirection}
         userDefaultFitMode={userDefaultFitMode}
         userDefaultViewMode={userDefaultViewMode}
-        userDefaultPageStrip={userDefaultPageStrip}
         userDefaultPageAnimation={userDefaultPageAnimation}
         userDefaultCoverSolo={userDefaultCoverSolo}
         userReaderPrefs={userReaderPrefs}

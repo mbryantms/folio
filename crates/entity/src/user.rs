@@ -143,9 +143,6 @@ pub struct Model {
     #[sea_orm(nullable)]
     pub default_view_mode: Option<String>,
 
-    /// M4: when true, the reader opens with the page strip visible.
-    pub default_page_strip: bool,
-
     /// v0.3.44 / v0.3.45: reader page-turn animation — `'off' |
     /// 'slide' | 'fade'`. Null means "use the reader's built-in
     /// default" (currently `slide`); fresh users start here.
@@ -286,6 +283,10 @@ pub struct Model {
     /// "Keep zoom between pages" (WP-4.2).
     #[sea_orm(nullable)]
     pub reader_zoom_persist: Option<bool>,
+    /// Reader page line: `'off' | 'controls' | 'always'`. Null = never
+    /// chosen (the web shows it with the controls).
+    #[sea_orm(nullable)]
+    pub reader_page_line: Option<String>,
 
     /// Count annuals / one-shots / specials / TPBs (`issues.special_type`
     /// set) toward a series' collection completeness (remediation B9).

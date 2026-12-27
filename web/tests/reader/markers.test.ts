@@ -21,7 +21,6 @@ function resetStore() {
     chromeVisible: true,
     chromeAutoHide: true,
     chromePinned: false,
-    pageStripVisible: false,
     brightness: 1,
     sepia: 0,
     coverSolo: true,

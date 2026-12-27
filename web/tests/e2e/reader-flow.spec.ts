@@ -144,6 +144,14 @@ test.describe("Reader flow", () => {
     await page.keyboard.press("ArrowRight");
     await progressWrite;
 
+    // The page wall opens and closes on its key without moving the page.
+    await page.keyboard.press("m");
+    await expect(
+      page.getByRole("button", { name: "Page 2 · here" }),
+    ).toBeVisible();
+    await page.keyboard.press("m");
+    await expect(page.getByRole("list", { name: "Pages" })).toBeHidden();
+
     // 6. Persisted server-side (0-based page index).
     type Progress = { records: { issue_id: string; page: number }[] };
     const progress = await json<Progress>(

@@ -220,8 +220,10 @@ preload on intent.
   the first frame, so it loads right after hydration without a visible change.
 - **Reader settings** (slider, switch, segmented controls): only when the
   gear popover opens; preloaded on hover / focus / pointerdown.
-- **Page strip** and **marker overlay** (saved rects + marker / OCR capture):
-  mounted unconditionally, load after hydration; marker data comes from a
+- **Page line** and **page wall**: part of the reader chrome chunk; the wall
+  loads when opened.
+- **Marker overlay** (saved rects + marker / OCR capture): mounted
+  unconditionally, loads after hydration; marker data comes from a
   client query anyway.
 - **End-of-issue card**: mounted (closed) once the reader is within two pages
   of the end, so the chunk is warm and the slide-in still animates.

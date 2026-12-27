@@ -27,7 +27,7 @@ still `pg_restore` per [`docs/install/backup.md`](../install/backup.md).
 ```json
 {
   "format": "folio-user-export",
-  "version": 1,
+  "version": 2,
   "exported_at": "2026-09-29T10:15:00+00:00",
   "user": { "id": "<uuid>", "email": "a@example.com", "display_name": "A" },
   "sections": { ... }
@@ -271,7 +271,7 @@ Raw stored values; `null` means "no preference, use the default".
 | `default_reading_direction` | `ltr` \| `rtl` \| `auto` \| null |
 | `default_fit_mode` | `width` \| `height` \| `original` \| null |
 | `default_view_mode` | `single` \| `double` \| `webtoon` \| null |
-| `default_page_strip` | bool |
+| `reader_page_line` | `off` \| `controls` \| `always` \| null |
 | `default_page_animation` | `off` \| `slide` \| `fade` \| null |
 | `default_cover_solo` | bool |
 | `theme` | `system` \| `dark` \| `light` \| `amber` \| null |
@@ -526,3 +526,5 @@ the extension. The headers shown above carry both parameters.
   entries with a `list` ref. No version bump.
 - **v1, additive** (2026-11-25, linked reading lists 2.0) —
   `reading_list_skips` section. No version bump.
+- **v2** (2026-12-27, page line) — `preferences.default_page_strip` is gone
+  with the page strip; `preferences.reader_page_line` replaces it.

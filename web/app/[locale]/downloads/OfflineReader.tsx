@@ -199,7 +199,6 @@ export function OfflineReader({
           ? (view as ViewMode)
           : null
       }
-      userDefaultPageStrip={prefs.default_page_strip === true}
       userDefaultPageAnimation={
         animation === "off" || animation === "slide" || animation === "fade"
           ? animation

@@ -5,6 +5,7 @@ import { Kbd } from "@/components/folio/kbd";
 import {
   ChevronLeft,
   ChevronRight,
+  GalleryHorizontalEnd,
   Menu,
   MousePointerClick,
   MoveHorizontal,
@@ -140,6 +141,12 @@ export function ReaderFirstRunOverlay({
               show or hide them.
             </span>
           </li>
+          <li className="flex items-center gap-3">
+            <GalleryHorizontalEnd className="text-muted-foreground size-4 shrink-0" />
+            <span>
+              Drag the line along the bottom edge to move through the issue.
+            </span>
+          </li>
         </ul>
 
         {/* Keyboard hints — desktop only. */}
@@ -148,6 +155,7 @@ export function ReaderFirstRunOverlay({
           <Hint keys={["d"]} label="View mode" />
           <Hint keys={["f"]} label="Fit" />
           <Hint keys={["t"]} label="Controls" />
+          <Hint keys={["m"]} label="All pages" />
           <Hint keys={["r"]} label="Page text" />
           <Hint keys={["?"]} label="All shortcuts" />
         </div>

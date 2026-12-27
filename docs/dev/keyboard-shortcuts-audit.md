@@ -77,7 +77,7 @@ Surfaced in Settings → Keybinds via KeybindEditor; defaults shipped per-action
 | `t` | `toggleChrome` | Show/hide top bar | [Reader.tsx:416-417](../../web/app/[locale]/read/[seriesSlug]/[issueSlug]/Reader.tsx#L416-L417) |
 | `f` | `cycleFit` | Cycle fit mode | (same) |
 | `d` | `cycleViewMode` | Cycle view mode | (same) |
-| `m` | `togglePageStrip` | Show/hide page strip | (same) |
+| `m` | `togglePageStrip` | Open/close the page wall | (same) |
 | `Escape` | `quitReader` | Exit reader → issue detail | [Reader.tsx:428-429](../../web/app/[locale]/read/[seriesSlug]/[issueSlug]/Reader.tsx#L428-L429) |
 | `b` | `bookmarkPage` | Toggle bookmark on current page | (same) |
 | `n` | `addNote` | Open marker editor for a page note | (same) |

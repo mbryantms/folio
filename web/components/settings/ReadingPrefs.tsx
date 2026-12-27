@@ -12,6 +12,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { SeriesView } from "@/lib/api/types";
 import { useUpdatePreferences } from "@/lib/api/mutations";
 import type { PreferencesReq } from "@/lib/api/types";
+import { PAGE_LINE_OPTIONS } from "@/lib/reader/page-line-options";
 
 import { ReaderPreview } from "./ReaderPreview";
 import { SegmentedControl } from "./SegmentedControl";
@@ -108,7 +109,7 @@ export function ReadingPrefs() {
             fit: fitFromMe(data.default_fit_mode),
             view: viewFromMe(data.default_view_mode),
             animation: animationFromMe(data.default_page_animation),
-            strip: data.default_page_strip === true,
+            pageLine: data.reader_page_line ?? "controls",
             coverSolo: data.default_cover_solo !== false,
           }}
         />
@@ -191,25 +192,16 @@ export function ReadingPrefs() {
         </SettingsSection>
 
         <SettingsSection
-          title="Page strip"
-          description="Open the reader with the page-thumbnail strip already visible."
+          title="Page line"
+          description="Ticks along the bottom edge of the reader; drag to move through the issue. Press M in the reader to see every page at once."
         >
-          <div className="flex items-center justify-between gap-6">
-            <div className="space-y-0.5">
-              <p className="text-foreground text-sm font-medium">
-                Show page strip on open
-              </p>
-              <p className="text-muted-foreground text-sm">
-                You can always toggle the strip with M while reading.
-              </p>
-            </div>
-            <Switch
-              checked={data.default_page_strip === true}
-              onCheckedChange={(v) => patch({ default_page_strip: v })}
-              disabled={update.isPending}
-              aria-label="Show page strip by default"
-            />
-          </div>
+          <SegmentedControl
+            value={data.reader_page_line ?? "controls"}
+            onChange={(next) => patch({ reader_page_line: next })}
+            options={PAGE_LINE_OPTIONS}
+            ariaLabel="Page line"
+            disabled={update.isPending}
+          />
         </SettingsSection>
 
         <SettingsSection

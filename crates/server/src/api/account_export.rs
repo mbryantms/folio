@@ -55,7 +55,7 @@ use shared::error::ApiErrorCode;
 /// `format` discriminator on the envelope.
 pub const EXPORT_FORMAT: &str = "folio-user-export";
 /// Envelope version. Bump on any breaking change to a section's shape.
-pub const EXPORT_VERSION: u32 = 1;
+pub const EXPORT_VERSION: u32 = 2;
 
 /// Rows per `IN (...)` hydration batch. Bounds the bind-parameter count
 /// on a large export while keeping the query count O(rows / CHUNK).
@@ -399,7 +399,7 @@ pub struct ExportPreferences {
     pub default_reading_direction: Option<String>,
     pub default_fit_mode: Option<String>,
     pub default_view_mode: Option<String>,
-    pub default_page_strip: bool,
+    pub reader_page_line: Option<String>,
     pub default_page_animation: Option<String>,
     pub default_cover_solo: bool,
     pub theme: Option<String>,
@@ -880,7 +880,7 @@ async fn build_export(
         default_reading_direction: user_row.default_reading_direction.clone(),
         default_fit_mode: user_row.default_fit_mode.clone(),
         default_view_mode: user_row.default_view_mode.clone(),
-        default_page_strip: user_row.default_page_strip,
+        reader_page_line: user_row.reader_page_line.clone(),
         default_page_animation: user_row.default_page_animation.clone(),
         default_cover_solo: user_row.default_cover_solo,
         theme: user_row.theme.clone(),

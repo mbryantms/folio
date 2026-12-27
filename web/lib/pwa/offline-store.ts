@@ -74,7 +74,6 @@ export type ReaderSnapshot = {
   default_reading_direction?: string | null;
   default_fit_mode?: string | null;
   default_view_mode?: string | null;
-  default_page_strip?: boolean | null;
   default_page_animation?: string | null;
   default_cover_solo?: boolean | null;
   keybinds?: unknown;

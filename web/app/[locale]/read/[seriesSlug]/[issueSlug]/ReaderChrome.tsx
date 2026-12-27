@@ -68,7 +68,8 @@ import { useIsPhone } from "@/lib/ui/use-is-phone";
 import { useMediaQuery } from "@/lib/ui/use-media-query";
 import type { PageInfo } from "@/lib/api/types";
 import { ReadingProgress } from "./ReadingProgress";
-import { PageScrubber } from "./PageScrubber";
+import { BackToPage } from "./BackToPage";
+import { EdgeLine } from "./EdgeLine";
 
 const AUTO_HIDE_MS = 4000;
 const NO_PAGES: PageInfo[] = [];
@@ -116,8 +117,8 @@ export function ReaderChrome({
   /** When true, render an "Incognito" chip in the chrome so the user can
    *  see the read isn't being tracked. */
   incognito?: boolean;
-  /** Archive-content `?v=` stamp for the scrubber's thumbnail URLs, so
-   *  they hit the same cache entries as the page strip (see Reader). */
+  /** Archive-content `?v=` stamp for the page line's and the page wall's
+   *  thumbnail URLs (see Reader). */
   pageUrlVersion?: string | null;
   /** Page metadata, for the page wall's spreads. */
   pages?: PageInfo[];
@@ -143,11 +144,14 @@ export function ReaderChrome({
   // the chrome (and `inert` it) while a chrome button held focus,
   // stranding keyboard users on an invisible control.
   const [headerFocused, setHeaderFocused] = useState(false);
+  // Same for the page line while it is dragged or focused.
+  const [lineHeld, setLineHeld] = useState(false);
+  const pageLine = useReaderStore((s) => s.pageLine);
 
   useChromeAutoHide({
     enabled: chromeAutoHide,
     visible: chromeVisible,
-    pinned: chromePinned || headerFocused,
+    pinned: chromePinned || headerFocused || lineHeld,
     setVisible: setChromeVisible,
   });
 
@@ -271,16 +275,22 @@ export function ReaderChrome({
           <SettingsButton seriesId={seriesId} onPinChange={setChromePinned} />
           {narrow ? null : <FullscreenButton />}
         </span>
-        <ReadingProgress current={progressCurrent} total={progressTotal} />
-        <PageScrubber
+        {/* The page line shows progress too, so this is its stand-in. */}
+        {pageLine === "off" ? (
+          <ReadingProgress current={progressCurrent} total={progressTotal} />
+        ) : null}
+      </header>
+      <BackToPage />
+      {pageLine === "off" ? null : (
+        <EdgeLine
           issueId={issueId}
           totalPages={totalPages}
-          currentPage={currentPage}
-          visiblePages={visiblePages}
+          visiblePages={visiblePages ?? [currentPage]}
           direction={direction}
           urlVersion={pageUrlVersion}
+          onHold={setLineHeld}
         />
-      </header>
+      )}
       {pageWallMounted ? (
         <PageWall
           issueId={issueId}
@@ -734,7 +744,10 @@ function PageWallButton() {
           <LayoutGrid />
         </button>
       </TooltipTrigger>
-      <TooltipContent side="bottom">All pages</TooltipContent>
+      <TooltipContent side="bottom">
+        All pages
+        <ChromeShortcut action="togglePageStrip" />
+      </TooltipContent>
     </Tooltip>
   );
 }

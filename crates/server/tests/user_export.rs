@@ -397,7 +397,7 @@ async fn export_contains_every_section_the_user_owns() {
 
     // ── envelope ──
     assert_eq!(doc["format"], "folio-user-export");
-    assert_eq!(doc["version"], 1);
+    assert_eq!(doc["version"], 2);
     assert!(doc["exported_at"].is_string());
     assert_eq!(doc["user"]["id"], a.user_id.to_string());
     assert_eq!(doc["user"]["email"], "a@example.com");

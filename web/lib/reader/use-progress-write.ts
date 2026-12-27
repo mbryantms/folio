@@ -122,7 +122,7 @@ export function useReaderProgressWrite(opts: {
    * Webtoon-only (audit risk #5): persist a monotonic high-water page so
    * the scroll observer dragging `currentPage` backward (a scroll-up, or
    * the interim sweep of a programmatic jump) can't regress the saved
-   * page. Off for single/double, where a PageStrip/keyboard jump-back is
+   * page. Off for single/double, where a page-line / keyboard jump-back is
    * an *intentional* resume change that should persist as-is.
    */
   monotonic?: boolean;

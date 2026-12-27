@@ -74,7 +74,6 @@ async function renderReader() {
     seriesReadingDirection: null,
     userDefaultFitMode: null,
     userDefaultViewMode: "single",
-    userDefaultPageStrip: false,
     userDefaultPageAnimation: "off",
     userDefaultCoverSolo: true,
     userKeybinds: {},

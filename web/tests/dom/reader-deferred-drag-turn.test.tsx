@@ -62,7 +62,6 @@ function renderReader() {
         seriesReadingDirection={null}
         userDefaultFitMode={null}
         userDefaultViewMode="single"
-        userDefaultPageStrip={false}
         userDefaultPageAnimation="slide"
         userDefaultCoverSolo={true}
         userKeybinds={{}}

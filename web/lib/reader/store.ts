@@ -8,7 +8,7 @@
  * `series-prefs-sync`): `init` mirrors the server row into the local
  * cache first, and every per-series write is pushed back. The global
  * display prefs (brightness, sepia, grayscale, invert, warmth, contrast,
- * zoom persist) follow the account the same way through
+ * zoom persist, page line) follow the account the same way through
  * `/me/preferences` (`account-prefs-sync`, audit 2026-11 F7). Other state
  * is per-issue and is reset each time the reader mounts.
  */
@@ -24,7 +24,9 @@ import { DOUBLE_TAP_MS } from "@/lib/reader/zoom";
 import {
   type AccountPrefSlice,
   type AccountReaderPrefs,
+  type PageLine,
   clearAccountAdoption,
+  isPageLine,
   mirrorAccountPrefs,
   noteAccountAdoption,
   pushAccountPref,
@@ -101,6 +103,7 @@ type PersistedSlice =
   | "warmth"
   | "contrast"
   | "zoomPersist"
+  | "pageLine"
   | "chromeDismissed";
 
 const isFitMode = (v: unknown): v is FitMode =>
@@ -136,7 +139,8 @@ const isAccountSlice = (s: PersistedSlice): s is AccountPrefSlice =>
   s === "invert" ||
   s === "warmth" ||
   s === "contrast" ||
-  s === "zoomPersist";
+  s === "zoomPersist" ||
+  s === "pageLine";
 
 function save(slice: PersistedSlice, seriesId: string | null, value: string) {
   readerPrefSet(slice, scopeOf(seriesId), value);
@@ -204,6 +208,18 @@ export const loadMarkersHidden = (): boolean => {
  *  about one series. Defaults to off — zoom is transient per page. */
 export const loadZoomPersist = (): boolean =>
   load("zoomPersist", null, isBoolFlag) === "true";
+
+/** When the page line shows. Global and account-wide; with the controls
+ *  until the user picks something else. */
+export const loadPageLine = (): PageLine =>
+  load("pageLine", null, isPageLine) ?? "controls";
+
+/** Whether the page line is on screen: a pure function of the setting and
+ *  the top bar, so it cannot get stuck open or closed. */
+export const pageLineShown = (
+  s: Pick<ReaderState, "pageLine" | "chromeVisible">,
+): boolean =>
+  s.pageLine === "always" || (s.pageLine === "controls" && s.chromeVisible);
 
 /** Whether the user has ever hidden the reader chrome on purpose (a tap
  *  on the page, the `t` key, Esc). Global, like {@link loadMarkersHidden}. */
@@ -304,14 +320,9 @@ export interface ReaderState {
   /** Held by interactive surfaces (open popover, focused input) to prevent
    * the auto-hide timer from collapsing chrome out from under the user. */
   chromePinned: boolean;
-  /** The page strip setting (reader settings switch, `m`). Off means
-   *  the strip never shows, whatever the chrome does, until it is turned
-   *  back on. Per tab: kept across issues, reset to the account default
-   *  (`default_page_strip`) on reload. */
-  pageStripEnabled: boolean;
-  /** Whether the strip is on screen right now: only ever true while
-   *  `pageStripEnabled`; follows the chrome otherwise. */
-  pageStripVisible: boolean;
+  /** When the page line shows. One account-wide value, set from the
+   *  reader settings or Settings → Reading; see {@link pageLineShown}. */
+  pageLine: PageLine;
   /** Multiplier applied to a CSS `filter: brightness(...)` over the page
    * surface. 1 = unchanged. Range used by the slider is 0.5–1.5. */
   brightness: number;
@@ -329,7 +340,7 @@ export interface ReaderState {
    * of a printed comic. Defaults to true; user-toggleable per-series. */
   coverSolo: boolean;
   /** When true, the reader hides every marker overlay (region rects,
-   *  page-level pins, dots on the page strip) so the user can read
+   *  page-level pins, dots on the page line) so the user can read
    *  without annotations on top. Persists across sessions globally
    *  via localStorage; toggled from the reader settings popover or
    *  the `o` keybind. Does not delete any marker data. */
@@ -367,7 +378,7 @@ export interface ReaderState {
   setChromeVisible: (v: boolean) => void;
   setChromeAutoHide: (v: boolean) => void;
   setChromePinned: (v: boolean) => void;
-  togglePageStrip: () => void;
+  setPageLine: (v: PageLine) => void;
   setBrightness: (v: number) => void;
   setSepia: (v: number) => void;
   setGrayscale: (v: number) => void;
@@ -401,8 +412,6 @@ export interface ReaderState {
     initialFitMode?: FitMode | null;
     /** Width / height of the page the reader opens on (`autoFitMode`). */
     initialPageAspect?: number | null;
-    /** M4: user preference for whether the page strip starts visible. */
-    initialPageStripVisible?: boolean;
     /** Per-user default for cover-solo in double-page view. Per-series
      * localStorage still wins; built-in fallback is `true`. */
     initialCoverSolo?: boolean;
@@ -418,15 +427,6 @@ export interface ReaderState {
      *  and nothing is adopted. */
     serverAccountPrefs?: AccountReaderPrefs | null;
   }) => void;
-}
-
-/** The page strip switch as last set in this tab (null: not touched yet,
- *  so the account default applies). Survives issue changes, not reloads. */
-let sessionPageStrip: boolean | null = null;
-
-/** Tests: forget the tab's page strip choice. */
-export function resetSessionPageStrip() {
-  sessionPageStrip = null;
 }
 
 export const useReaderStore = create<ReaderState>((set, get) => ({
@@ -449,8 +449,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
   chromeVisible: false,
   chromeAutoHide: true,
   chromePinned: false,
-  pageStripEnabled: false,
-  pageStripVisible: false,
+  pageLine: "controls",
   brightness: DEFAULT_FILTERS.brightness,
   sepia: DEFAULT_FILTERS.sepia,
   grayscale: DEFAULT_FILTERS.grayscale,
@@ -500,11 +499,6 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
     set({ direction: d });
   },
 
-  // Chrome and the page strip travel together: showing chrome reveals the
-  // strip (when the strip is enabled), hiding it (auto-hide or manual
-  // toggle) fades both at the same frequency. `togglePageStrip` (the
-  // settings switch, `m`) turns the strip itself on or off; turning it on
-  // shows it at once, even with the chrome hidden.
   // A toggle is always the user's doing (tap on the page, the `t` key, the
   // chrome button): hiding records the choice once it has settled past
   // the double-tap window (`noteChromeToggle`). `setChromeVisible` is the
@@ -512,29 +506,22 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
   toggleChrome: () => {
     const next = !get().chromeVisible;
     noteChromeToggle(!next);
-    set({
-      chromeVisible: next,
-      pageStripVisible: next && get().pageStripEnabled,
-    });
+    set({ chromeVisible: next });
   },
-  // Esc closes whatever is up; it is a chrome choice only when the chrome
-  // itself was showing (not when only the `m` page strip was).
   dismissChrome: () => {
     if (get().chromeVisible) {
       if (pendingDismiss) clearTimeout(pendingDismiss);
       pendingDismiss = null;
       recordChromeDismissed();
     }
-    set({ chromeVisible: false, pageStripVisible: false });
+    set({ chromeVisible: false });
   },
-  setChromeVisible: (v: boolean) =>
-    set({ chromeVisible: v, pageStripVisible: v && get().pageStripEnabled }),
+  setChromeVisible: (v: boolean) => set({ chromeVisible: v }),
   setChromeAutoHide: (v: boolean) => set({ chromeAutoHide: v }),
   setChromePinned: (v: boolean) => set({ chromePinned: v }),
-  togglePageStrip: () => {
-    const next = !get().pageStripEnabled;
-    sessionPageStrip = next;
-    set({ pageStripEnabled: next, pageStripVisible: next });
+  setPageLine: (v: PageLine) => {
+    save("pageLine", null, v);
+    set({ pageLine: v });
   },
 
   // Brightness 0.5–1.5 keeps the slider sane (no pure black, no flooded
@@ -621,7 +608,6 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
     initialViewMode,
     initialFitMode,
     initialPageAspect,
-    initialPageStripVisible,
     initialCoverSolo,
     serverSeriesPrefs,
     serverAccountPrefs,
@@ -647,7 +633,6 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
     // over the user's global preference. Resolution order:
     //   server(per-series) > localStorage(per-series) > user default >
     //   built-in (fit: the viewport, `autoFitMode`, never saved).
-    const stripEnabled = sessionPageStrip ?? initialPageStripVisible ?? false;
     const stored = load("fitMode", seriesId, isFitMode);
     const viewMode = loadViewMode(seriesId) ?? initialViewMode;
     const fit: FitMode =
@@ -677,8 +662,6 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
       chromeVisible: initialChromeVisible(),
       chromeAutoHide: get().chromeAutoHide,
       chromePinned: false,
-      pageStripEnabled: stripEnabled,
-      pageStripVisible: stripEnabled,
       // Vision adjustments are a viewing-comfort setting, not a per-issue
       // choice. Persisted globally, so re-hydrate from localStorage on
       // every issue switch / reload (falling back to the live value, then
@@ -696,6 +679,7 @@ export const useReaderStore = create<ReaderState>((set, get) => ({
       // re-hydrate from the same `_default` key on every issue switch.
       markersHidden: loadMarkersHidden(),
       zoomPersist: loadZoomPersist(),
+      pageLine: loadPageLine(),
       // Marker state never persists across issue changes.
       markerMode: "idle",
       pendingMarker: null,

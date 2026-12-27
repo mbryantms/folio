@@ -3,7 +3,7 @@
  *
  * Until this module the reader handed a two-finger pinch to the browser,
  * so on a phone or tablet the *page* zoomed natively — along with the
- * fixed chrome, the page strip and the status-bar backing — and the
+ * fixed chrome, the page line and the status-bar backing — and the
  * reader's own transform zoom (ctrl+wheel / trackpad on desktop) was
  * reachable on touch only through double-tap. Now a pinch over the
  * single- or double-page surface drives the same `ZoomState` the desktop

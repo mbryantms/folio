@@ -115,7 +115,7 @@ async fn get_me(app: &TestApp, auth: &Authed) -> serde_json::Value {
 }
 
 #[tokio::test]
-async fn fit_view_strip_round_trip() {
+async fn fit_view_page_line_round_trip() {
     let app = TestApp::spawn().await;
     let auth = register(&app, "fit@example.com").await;
 
@@ -125,20 +125,20 @@ async fn fit_view_strip_round_trip() {
         r#"{
             "default_fit_mode": "height",
             "default_view_mode": "webtoon",
-            "default_page_strip": true
+            "reader_page_line": "always"
         }"#,
     )
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["default_fit_mode"], "height");
     assert_eq!(body["default_view_mode"], "webtoon");
-    assert_eq!(body["default_page_strip"], true);
+    assert_eq!(body["reader_page_line"], "always");
 
     // GET /auth/me must reflect the same values.
     let me = get_me(&app, &auth).await;
     assert_eq!(me["default_fit_mode"], "height");
     assert_eq!(me["default_view_mode"], "webtoon");
-    assert_eq!(me["default_page_strip"], true);
+    assert_eq!(me["reader_page_line"], "always");
 }
 
 #[tokio::test]
@@ -175,6 +175,32 @@ async fn page_animation_round_trips_and_validates() {
     // semantics the visual implies; deferred to a future release
     // backed by react-pageflip integration.
     let (status, _) = patch_pref(&app, &auth, r#"{ "default_page_animation": "curl" }"#).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn page_line_round_trips_and_validates() {
+    let app = TestApp::spawn().await;
+    let auth = register(&app, "page-line@example.com").await;
+
+    // Never chosen: null, which the web shows as "with controls".
+    let me = get_me(&app, &auth).await;
+    assert!(me["reader_page_line"].is_null(), "{me}");
+
+    for value in ["off", "controls", "always"] {
+        let body_str = format!(r#"{{ "reader_page_line": "{value}" }}"#);
+        let (status, body) = patch_pref(&app, &auth, &body_str).await;
+        assert_eq!(status, StatusCode::OK, "value {value} accepted");
+        assert_eq!(body["reader_page_line"], value);
+        let me = get_me(&app, &auth).await;
+        assert_eq!(me["reader_page_line"], value);
+    }
+
+    let (status, body) = patch_pref(&app, &auth, r#"{ "reader_page_line": null }"#).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body["reader_page_line"].is_null());
+
+    let (status, _) = patch_pref(&app, &auth, r#"{ "reader_page_line": "sometimes" }"#).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 

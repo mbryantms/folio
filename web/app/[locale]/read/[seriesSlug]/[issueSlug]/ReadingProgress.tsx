@@ -14,7 +14,7 @@ import { useReaderStore } from "@/lib/reader/store";
  * under-count visual progress).
  *
  * Mirrored in RTL (audit UX-5): a right-to-left read advances from the
- * right edge, matching the page-turn direction and the page strip.
+ * right edge, matching the page-turn direction and the page line.
  * Direction defaults to the reader store's so the chrome needn't thread
  * it through; pass it explicitly to override.
  */
