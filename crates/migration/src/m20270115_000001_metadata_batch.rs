@@ -61,7 +61,11 @@ impl MigrationTrait for Migration {
                     .col(ColumnDef::new(MetadataBatch::Status).text().not_null())
                     // Child runs enqueued at fan-out (the only stored count;
                     // progress is otherwise a GROUP BY over member runs).
-                    .col(ColumnDef::new(MetadataBatch::ItemsTotal).integer().not_null())
+                    .col(
+                        ColumnDef::new(MetadataBatch::ItemsTotal)
+                            .integer()
+                            .not_null(),
+                    )
                     // Who triggered it. No FK — mirrors audit_log.actor_id.
                     .col(ColumnDef::new(MetadataBatch::CreatedBy).uuid().null())
                     .col(

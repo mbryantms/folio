@@ -2376,7 +2376,9 @@ fn finalize_session(
         .add(session_cookie(access, access_ttl))
         // Readable expiry of that access token, so the web client can
         // refresh before it lapses.
-        .add(crate::auth::cookies::access_exp_cookie(access_exp, access_ttl))
+        .add(crate::auth::cookies::access_exp_cookie(
+            access_exp, access_ttl,
+        ))
         .add(refresh_cookie(cookie_rt, refresh_lifetime))
         // The CSRF cookie lives as long as the refresh cookie, not the
         // access cookie: `/auth/refresh` itself needs it, so tying it to the

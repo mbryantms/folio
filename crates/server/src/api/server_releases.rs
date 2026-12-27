@@ -161,10 +161,7 @@ pub async fn fetch_release(url: &str) -> Option<LatestReleaseView> {
         .get(url)
         // GitHub returns 403 when the User-Agent is missing.
         .header(reqwest::header::USER_AGENT, "Folio-release-check/1.0")
-        .header(
-            reqwest::header::ACCEPT,
-            "application/vnd.github+json",
-        )
+        .header(reqwest::header::ACCEPT, "application/vnd.github+json")
         .send()
         .await;
     let res = match res {

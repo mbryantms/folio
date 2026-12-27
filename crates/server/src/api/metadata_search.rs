@@ -3092,17 +3092,21 @@ pub(crate) async fn series_batch_selection(
                     std::collections::HashSet::new()
                 }
             };
-            let eligible: Vec<String> = crate::api::series::assess_series_issue_tiers(app, series_id)
-                .await
-                .into_iter()
-                // Skip Complete AND Accepted (operator marked it done, B4) — the
-                // "only missing or partial" scope shouldn't re-fetch either.
-                .filter(|(id, tier)| {
-                    leaked.contains(id)
-                        || !matches!(tier, CompletenessTier::Complete | CompletenessTier::Accepted)
-                })
-                .map(|(id, _)| id)
-                .collect();
+            let eligible: Vec<String> =
+                crate::api::series::assess_series_issue_tiers(app, series_id)
+                    .await
+                    .into_iter()
+                    // Skip Complete AND Accepted (operator marked it done, B4) — the
+                    // "only missing or partial" scope shouldn't re-fetch either.
+                    .filter(|(id, tier)| {
+                        leaked.contains(id)
+                            || !matches!(
+                                tier,
+                                CompletenessTier::Complete | CompletenessTier::Accepted
+                            )
+                    })
+                    .map(|(id, _)| id)
+                    .collect();
             let n = eligible.len();
             Ok(SeriesBatchSelection {
                 ids: eligible
