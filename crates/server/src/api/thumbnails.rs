@@ -301,12 +301,17 @@ pub async fn thumb(
         thumbnails::FrontCoverSide::default()
     };
     let r = tokio::task::spawn_blocking(move || {
-        let mut cbz = match lock_reader(&arc) {
-            Ok(g) => g,
-            Err(e) => return Err(Err(e)),
+        // Hold the shared reader for the read only, so this issue's other
+        // thumbnails and pages do not wait for the decode.
+        let bytes = {
+            let mut cbz = match lock_reader(&arc) {
+                Ok(g) => g,
+                Err(e) => return Err(Err(e)),
+            };
+            thumbnails::read_page_bytes(&mut *cbz, page_index).map_err(Ok)?
         };
-        thumbnails::generate_with_quality(
-            &data_dir, &mut *cbz, &id_clone, variant, page_index, format, quality, front_side,
+        thumbnails::generate_from_bytes(
+            &data_dir, &bytes, &id_clone, variant, page_index, format, quality, front_side,
         )
         .map_err(Ok)
     })

@@ -4,6 +4,9 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  fanCard,
+  fanDragPages,
+  glideStep,
   scrubAdvance,
   scrubFraction,
   scrubKeyTarget,
@@ -135,5 +138,46 @@ describe("slowed scrub", () => {
     expect(pos).toBe(160);
     for (let x = 220; x <= 300; x += 10) pos = scrubAdvance(pos, x - 10, x, 1);
     expect(pos).toBe(300);
+  });
+});
+
+describe("fan", () => {
+  it("makes the middle card largest and fades the rest out", () => {
+    expect(fanCard(0, 2)).toEqual({
+      x: 0,
+      scale: 1,
+      brightness: 1,
+      opacity: 1,
+    });
+    expect(fanCard(1, 2).scale).toBeLessThan(1);
+    expect(fanCard(2, 2).scale).toBeLessThan(fanCard(1, 2).scale);
+    expect(fanCard(3, 2).opacity).toBe(0);
+    expect(fanCard(-1, 2).x).toBe(-fanCard(1, 2).x);
+  });
+
+  it("trades places smoothly half way between two pages", () => {
+    expect(fanCard(0.5, 2).scale).toBeCloseTo(fanCard(-0.5, 2).scale);
+  });
+
+  it("follows the finger, mirrored in RTL", () => {
+    expect(fanDragPages(-78, 1, "ltr")).toBeCloseTo(1);
+    expect(fanDragPages(-78, 1, "rtl")).toBeCloseTo(-1);
+  });
+});
+
+describe("glideStep", () => {
+  it("closes in on the target and lands on it", () => {
+    let at = 3;
+    for (let i = 0; i < 40; i += 1) {
+      const next = glideStep(at, 4, 16);
+      expect(next).toBeGreaterThanOrEqual(at);
+      at = next;
+    }
+    expect(at).toBe(4);
+  });
+
+  it("starts a long jump near its end", () => {
+    expect(glideStep(0, 200, 16)).toBeGreaterThan(190);
+    expect(glideStep(200, 0, 16)).toBeLessThan(10);
   });
 });

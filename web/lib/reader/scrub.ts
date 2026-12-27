@@ -140,3 +140,54 @@ export function scrubAdvance(
   const reach = Math.abs(dx);
   return pos + dx + clamp(prevX - pos, -reach, reach);
 }
+
+/** The fan's own scale: a middle card is this wide (px) at `size` 1. */
+export const FAN_CARD_W = 80;
+/** From the middle card to its neighbour, and between the ones after. */
+const FAN_STEP = 78;
+const FAN_STEP_FAR = 64;
+
+/**
+ * Where the card `offset` pages from the middle sits, as a share of the
+ * middle card. `offset` is fractional while the fan glides, so a card
+ * grows into the middle as the one before it shrinks away. Cards fade out
+ * past `reach`, where they enter and leave.
+ */
+export function fanCard(
+  offset: number,
+  reach: number,
+): { x: number; scale: number; brightness: number; opacity: number } {
+  const dist = Math.abs(offset);
+  const near = Math.min(dist, 1);
+  const far = Math.max(dist - 1, 0);
+  return {
+    x: Math.sign(offset) * (near * FAN_STEP + far * FAN_STEP_FAR),
+    scale: Math.max(0.6, 1 - near * 0.24 - far * 0.05),
+    brightness: Math.max(0.5, 1 - near * 0.3 - far * 0.08),
+    opacity: clamp(reach + 1 - dist, 0, 1),
+  };
+}
+
+/** Pages the fan moves for `dx` px of finger travel across it. Dragging
+ *  left brings up the pages on the right. */
+export function fanDragPages(
+  dx: number,
+  size: number,
+  direction: Direction,
+): number {
+  const pages = dx / (FAN_STEP * size);
+  return direction === "rtl" ? pages : -pages;
+}
+
+/** A glide never starts further away than this, so a long jump runs past
+ *  a few pages, not all of them. */
+const GLIDE_MAX_PAGES = 8;
+const GLIDE_TAU_MS = 70;
+
+/** Position after `dt` ms of gliding from `at` toward `target` (both in
+ *  pages, fractional). Lands exactly on `target`. */
+export function glideStep(at: number, target: number, dt: number): number {
+  const gap = clamp(target - at, -GLIDE_MAX_PAGES, GLIDE_MAX_PAGES);
+  const left = gap * Math.exp(-dt / GLIDE_TAU_MS);
+  return Math.abs(left) < 0.004 ? target : target - left;
+}

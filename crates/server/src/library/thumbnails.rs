@@ -1049,7 +1049,45 @@ pub fn generate_with_quality(
     if out.exists() {
         return Ok(out);
     }
-    let img = decode_page(archive, page_index)?;
+    let bytes = read_page_bytes(archive, page_index)?;
+    generate_from_bytes(
+        data_dir, &bytes, issue_id, variant, page_index, format, quality, front_side,
+    )
+}
+
+/// The encoded bytes of one page. Split from [`generate_from_bytes`] so a
+/// caller that shares the archive reader can let go of it before the slow
+/// part: decoding under the lock made one issue's thumbnails, and its page
+/// reads, wait for each other.
+pub fn read_page_bytes(
+    archive: &mut dyn ComicArchive,
+    page_index: usize,
+) -> Result<Vec<u8>, ThumbError> {
+    let name = archive
+        .pages()
+        .get(page_index)
+        .map(|entry| entry.name.clone())
+        .ok_or(ThumbError::PageOutOfRange)?;
+    Ok(archive.read_entry_bytes(&name)?)
+}
+
+/// [`generate_with_quality`] from bytes already read.
+#[allow(clippy::too_many_arguments)]
+pub fn generate_from_bytes(
+    data_dir: &Path,
+    bytes: &[u8],
+    issue_id: &str,
+    variant: Variant,
+    page_index: usize,
+    format: ThumbFormat,
+    quality: ThumbnailQuality,
+    front_side: FrontCoverSide,
+) -> Result<PathBuf, ThumbError> {
+    let out = variant_path(data_dir, issue_id, variant, page_index, format);
+    if out.exists() {
+        return Ok(out);
+    }
+    let img = decode_bytes(bytes)?;
     encode_variant_to_disk(&out, &img, variant, format, quality, Some(front_side))
 }
 
