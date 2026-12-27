@@ -13,6 +13,13 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.98.0](https://github.com/mbryantms/folio/compare/v0.97.0...v0.98.0) (2026-12-27)
+
+
+### Added
+
+* **reader:** browse pages from the page line without losing your place ([#2116](https://github.com/mbryantms/folio/issues/2116)) ([d800fc1](https://github.com/mbryantms/folio/commit/d800fc1ed74e8785443146fba96d0ffeb55fa75b))
+
 ## [0.97.0](https://github.com/mbryantms/folio/compare/v0.96.8...v0.97.0) (2026-12-27)
 
 
