@@ -54,8 +54,8 @@ interface PageWallProps {
  * goes there and closes the wall; Esc or the close button goes back to
  * the page that was open.
  *
- * Modal, so the reader's own shortcuts are off while it is up (Reader
- * passes `modalOpen` to the keymap). The chrome is pinned meanwhile:
+ * Modal, so the reader's own shortcuts are off while it is up
+ * (`use-keymap.ts` checks its open flag). The chrome is pinned meanwhile:
  * otherwise its idle timer would hide the button focus returns to.
  */
 export function PageWall(props: PageWallProps) {

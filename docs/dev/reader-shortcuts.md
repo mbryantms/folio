@@ -482,7 +482,7 @@ spread's page range needs the room, the button moves into the More menu.
   on screen, Home / End go to the first / last, Enter opens the page. In
   double view, Tab from a tile reaches its pairing pill.
 - The wall is modal: reader shortcuts are off while it is open
-  (`modalOpen` in `use-keymap.ts`).
+  (`use-keymap.ts` checks its open flag).
 - Tiles use the strip's thumbnails (`?variant=strip`) with native lazy
   loading, so downloaded issues show them offline.
 

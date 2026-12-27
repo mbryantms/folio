@@ -56,14 +56,22 @@ import { useReaderWakeLock } from "@/lib/reader/use-wake-lock";
 import { usePageTextPanel } from "@/lib/reader/page-text";
 // Lazy: the settings body (sliders, switches, segmented controls) only
 // loads when the popover is first opened or the gear shows intent.
-import { ReaderSettings, preloadPageWall, preloadReaderSettings } from "./lazy";
+import {
+  PageWall,
+  ReaderSettings,
+  preloadPageWall,
+  preloadReaderSettings,
+} from "./lazy-chrome";
 import { useMarkerDrawer } from "@/lib/reader/marker-drawer";
 import { PAGE_WALL_OPENER_ATTR, usePageWall } from "@/lib/reader/page-wall";
-import { useIsPhone, useMediaQuery } from "@/lib/ui/use-is-phone";
+import { useIsPhone } from "@/lib/ui/use-is-phone";
+import { useMediaQuery } from "@/lib/ui/use-media-query";
+import type { PageInfo } from "@/lib/api/types";
 import { ReadingProgress } from "./ReadingProgress";
 import { PageScrubber } from "./PageScrubber";
 
 const AUTO_HIDE_MS = 4000;
+const NO_PAGES: PageInfo[] = [];
 
 /**
  * Top-bar overlay for the reader. Always mounted; visibility is driven by the
@@ -81,6 +89,7 @@ export function ReaderChrome({
   progressTotal,
   incognito = false,
   pageUrlVersion = null,
+  pages = NO_PAGES,
 }: {
   seriesId: string | null;
   /** Issue id is needed for marker mutations / queries fired from the
@@ -110,8 +119,16 @@ export function ReaderChrome({
   /** Archive-content `?v=` stamp for the scrubber's thumbnail URLs, so
    *  they hit the same cache entries as the page strip (see Reader). */
   pageUrlVersion?: string | null;
+  /** Page metadata, for the page wall's spreads. */
+  pages?: PageInfo[];
 }) {
   useReaderWakeLock();
+  // The page wall mounts on first open and stays mounted so its close
+  // animation plays; its flag resets when the reader unmounts.
+  const pageWallOpen = usePageWall((s) => s.open);
+  const [pageWallMounted, setPageWallMounted] = useState(false);
+  if (pageWallOpen && !pageWallMounted) setPageWallMounted(true);
+  useEffect(() => () => usePageWall.getState().setOpen(false), []);
   const router = useRouter();
   const currentPage = useReaderStore((s) => s.currentPage);
   const direction = useReaderStore((s) => s.direction);
@@ -264,6 +281,16 @@ export function ReaderChrome({
           urlVersion={pageUrlVersion}
         />
       </header>
+      {pageWallMounted ? (
+        <PageWall
+          issueId={issueId}
+          totalPages={totalPages}
+          visiblePages={visiblePages ?? [currentPage]}
+          direction={direction}
+          pages={pages}
+          urlVersion={pageUrlVersion}
+        />
+      ) : null}
     </TooltipProvider>
   );
 }

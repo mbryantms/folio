@@ -123,23 +123,6 @@ export const MarkerOverlay = dynamic(
   { ssr: false },
 );
 
-export const preloadReaderSettings = () => import("./ReaderSettings");
-/** Settings popover body. Only mounted while the popover is open; the
- *  chrome preloads it on hover / focus / pointerdown of the gear. */
-export const ReaderSettings = dynamic(
-  () => import("./ReaderSettings").then((m) => m.ReaderSettings),
-  {
-    ssr: false,
-    loading: () => (
-      <div
-        className="h-72 animate-pulse rounded-md bg-neutral-900/60"
-        aria-busy="true"
-        aria-label="Loading reader settings"
-      />
-    ),
-  },
-);
-
 /** End-of-issue panel. Mounted once the reader nears the last page so the
  *  slide-in animation still plays when it opens. */
 export const EndOfIssueCard = dynamic(
@@ -187,13 +170,5 @@ export const preloadMarkerDrawer = () => import("./MarkerDrawer");
  *  on first open and kept mounted, like the page-text panel. */
 export const MarkerDrawer = dynamic(
   () => import("./MarkerDrawer").then((m) => m.MarkerDrawer),
-  { ssr: false },
-);
-
-export const preloadPageWall = () => import("./PageWall");
-/** Page wall: every page of the issue as a full-screen grid. Mounted on
- *  first open and kept mounted so its close animation plays. */
-export const PageWall = dynamic(
-  () => import("./PageWall").then((m) => m.PageWall),
   { ssr: false },
 );
