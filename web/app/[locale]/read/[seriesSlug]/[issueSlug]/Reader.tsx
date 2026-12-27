@@ -129,6 +129,7 @@ import {
   ReaderChrome,
   ReaderFirstRunOverlay,
   WebtoonEndFooter,
+  WebtoonPageTracker,
   preloadDragTurnPeek,
 } from "./lazy";
 import { ReaderSkipLinks } from "./ReaderSkipLinks";
@@ -2409,60 +2410,6 @@ function WebtoonView({
     ReadonlyMap<string, MeasuredSlot>
   >(() => new Map());
   const [columnWidth, setColumnWidth] = useState<number | undefined>();
-  // Tracks the most recent page index that came from the scroll observer
-  // (vs. an external setPage call e.g. from PageStrip). When `currentPage`
-  // diverges from this we treat it as an external jump and scroll the
-  // matching page into view.
-  const lastObservedPage = useRef<number>(-1);
-  // While a programmatic `scrollIntoView` jump animates, the observer
-  // sweeps through every page between origin and target and would
-  // otherwise drag `currentPage` along for the ride — flickering the
-  // progress write + chrome counter and, if the smooth scroll is
-  // interrupted, stranding the reader on an intermediate page. This
-  // timestamp suppresses observer-driven updates until the jump settles.
-  const suppressObserverUntil = useRef<number>(0);
-
-  // IntersectionObserver tracks which page is most visible as the user
-  // scrolls. The store's `currentPage` then drives ReadingProgress + the
-  // PageStrip highlight + the chrome counter, all of which were frozen at
-  // the issue's initial page before this.
-  useEffect(() => {
-    if (totalPages === 0) return;
-    const container = containerRef.current;
-    if (!container) return;
-    const items = Array.from(
-      container.querySelectorAll<HTMLElement>("[data-page-idx]"),
-    );
-    if (items.length === 0) return;
-    const ratios = new Map<number, number>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          const raw = e.target.getAttribute("data-page-idx");
-          if (raw === null) continue;
-          ratios.set(Number(raw), e.intersectionRatio);
-        }
-        let bestIdx = -1;
-        let bestRatio = 0;
-        for (const [idx, r] of ratios) {
-          if (r > bestRatio) {
-            bestRatio = r;
-            bestIdx = idx;
-          }
-        }
-        // Ignore the interim pages a programmatic jump scrolls past.
-        if (performance.now() < suppressObserverUntil.current) return;
-        if (bestIdx >= 0) {
-          lastObservedPage.current = bestIdx;
-          setPage(bestIdx);
-        }
-      },
-      { threshold: [0, 0.25, 0.5, 0.75, 1] },
-    );
-    for (const el of items) observer.observe(el);
-    return () => observer.disconnect();
-  }, [issueId, totalPages, setPage]);
-
   // Record each mounted page's rendered slot size (placeholders are
   // skipped: their size is what we are trying to get right), plus the
   // column width the measurements are valid for.
@@ -2512,36 +2459,9 @@ function WebtoonView({
     return () => observer.disconnect();
   }, [issueId, totalPages]);
 
-  // External `setPage` calls (PageStrip click, keyboard jump, resumed
-  // progress on first paint) should scroll the matching page into view.
-  // The `lastObservedPage` ref discriminates these from observer-driven
-  // updates so we don't fight our own scroll-tracking.
-  useEffect(() => {
-    if (currentPage === lastObservedPage.current) return;
-    const el = containerRef.current?.querySelector<HTMLElement>(
-      `[data-page-idx="${currentPage}"]`,
-    );
-    if (!el) return;
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    // Claim the target as the observed page up front and mute the
-    // observer for the duration of the (smooth) scroll so the pages it
-    // sweeps past don't reset `currentPage` to an intermediate value.
-    // The window self-heals: once it lapses the observer re-syncs to
-    // whatever is actually on screen. Reduced-motion jumps are instant,
-    // so no muting is needed.
-    lastObservedPage.current = currentPage;
-    suppressObserverUntil.current = reduced ? 0 : performance.now() + 700;
-    el.scrollIntoView({
-      behavior: reduced ? "auto" : "smooth",
-      block: "start",
-    });
-  }, [currentPage]);
-
   // Window rendering to ±N pages around the current one (audit C1b).
   // Every page keeps a stable `data-page-idx` wrapper mounted (so the
-  // IntersectionObserver above never loses an element and the observed
+  // tracking observer never loses an element and the observed
   // set never churns); only the heavy body — `<PageImage>` +
   // `<MarkerOverlay>` — mounts inside the window. Off-window slots are
   // sized placeholders (same `fitClass` + the page's aspect-ratio) so the
@@ -2593,6 +2513,16 @@ function WebtoonView({
           </div>
         );
       })}
+      {/* Scroll position ↔ `currentPage`: drives ReadingProgress, the
+          PageStrip highlight and the chrome counter, and carries out
+          jumps. */}
+      <WebtoonPageTracker
+        containerRef={containerRef}
+        issueId={issueId}
+        totalPages={totalPages}
+        currentPage={currentPage}
+        setPage={setPage}
+      />
       <WebtoonEndFooter
         data={nextUpData}
         isLoading={nextUpLoading}
