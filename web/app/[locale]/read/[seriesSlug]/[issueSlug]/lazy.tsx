@@ -129,6 +129,14 @@ export const WebtoonEndFooter = dynamic(
   { ssr: false },
 );
 
+/** Links the webtoon scroll position and the current page (effect-only,
+ *  renders nothing). The pages paint without it; tracking and the scroll to
+ *  a resumed page start once the chunk lands, just after hydration. */
+export const WebtoonPageTracker = dynamic(
+  () => import("./WebtoonPageTracker").then((m) => m.WebtoonPageTracker),
+  { ssr: false },
+);
+
 /** Marker editor sheet (Sheet + form). Mounted on the first marker edit. */
 export const MarkerEditor = dynamic(
   () => import("./MarkerEditor").then((m) => m.MarkerEditor),

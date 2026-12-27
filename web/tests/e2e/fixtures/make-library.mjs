@@ -4,7 +4,7 @@
  *
  *   node web/tests/e2e/fixtures/make-library.mjs [outDir]
  *
- * Writes four series folders:
+ * Writes five series folders:
  *
  *   - `Test Series (2020)/Test Series 001.cbz` — what `reader-flow.spec.ts`
  *     reads: three pages, no ComicInfo (folder-name inference only).
@@ -19,6 +19,8 @@
  *     series with a next issue, for the reader-exit case in
  *     `reader-flow.spec.ts` (no ComicInfo, so nothing links it to the
  *     others).
+ *   - `Long Scroll (2019)/Long Scroll 001.cbz` — 40 pages, long enough
+ *     that a webtoon jump scrolls for over a second (`webtoon-jump.spec.ts`).
  *
  * Each archive is a STORED zip of real, decodable portrait PNGs (100x150,
  * solid colour, distinct bytes per page and per archive). Mirrors the Rust
@@ -190,6 +192,15 @@ writeCbz("Two Step (2018)", "Two Step 002.cbz", [
   ["page-001.png", png(100, 150, [90, 30, 90])],
   ["page-002.png", png(100, 150, [60, 60, 60])],
 ]);
+
+writeCbz(
+  "Long Scroll (2019)",
+  "Long Scroll 001.cbz",
+  Array.from({ length: 40 }, (_, i) => [
+    `page-${String(i + 1).padStart(3, "0")}.png`,
+    png(100, 150, [(i * 37) % 256, (i * 91) % 256, 120]),
+  ]),
+);
 
 // Two volumes of one title → a pending `continues` suggestion after the scan.
 for (const [volume, year, colours] of [
