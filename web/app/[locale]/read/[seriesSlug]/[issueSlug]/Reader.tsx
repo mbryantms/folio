@@ -104,7 +104,6 @@ import {
   placeholderStyle,
   type MeasuredSlot,
 } from "@/lib/reader/webtoon-window";
-import { useWebtoonPageTracking } from "@/lib/reader/use-webtoon-page-tracking";
 import {
   usePageTransition,
   type PageTransitionResult,
@@ -130,6 +129,7 @@ import {
   ReaderChrome,
   ReaderFirstRunOverlay,
   WebtoonEndFooter,
+  WebtoonPageTracker,
   preloadDragTurnPeek,
 } from "./lazy";
 import { ReaderSkipLinks } from "./ReaderSkipLinks";
@@ -2410,16 +2410,6 @@ function WebtoonView({
     ReadonlyMap<string, MeasuredSlot>
   >(() => new Map());
   const [columnWidth, setColumnWidth] = useState<number | undefined>();
-  // Scroll position ↔ `currentPage`: drives ReadingProgress, the PageStrip
-  // highlight and the chrome counter, and carries out jumps.
-  useWebtoonPageTracking({
-    containerRef,
-    issueId,
-    totalPages,
-    currentPage,
-    setPage,
-  });
-
   // Record each mounted page's rendered slot size (placeholders are
   // skipped: their size is what we are trying to get right), plus the
   // column width the measurements are valid for.
@@ -2523,6 +2513,16 @@ function WebtoonView({
           </div>
         );
       })}
+      {/* Scroll position ↔ `currentPage`: drives ReadingProgress, the
+          PageStrip highlight and the chrome counter, and carries out
+          jumps. */}
+      <WebtoonPageTracker
+        containerRef={containerRef}
+        issueId={issueId}
+        totalPages={totalPages}
+        currentPage={currentPage}
+        setPage={setPage}
+      />
       <WebtoonEndFooter
         data={nextUpData}
         isLoading={nextUpLoading}
