@@ -42,6 +42,9 @@ export function useReaderKeymap(opts: {
    *  open). Esc still exits via the marker overlay's capture-phase
    *  handler. */
   markerActive: boolean;
+  /** A modal surface covers the page (the page wall): no reader shortcut
+   *  may act behind it, wherever focus is. */
+  modalOpen?: boolean;
   /** When true, Esc dismisses the end-card and *does not* exit. */
   showEndCard: boolean;
   /** When true, the chrome and/or page strip is showing, so Esc
@@ -92,6 +95,7 @@ export function useReaderKeymap(opts: {
     totalPages,
     currentPage,
     markerActive,
+    modalOpen = false,
     showEndCard,
     chromeOrStripVisible,
     bookmarkPages,
@@ -140,7 +144,7 @@ export function useReaderKeymap(opts: {
     };
     const onKey = (e: KeyboardEvent) => {
       if (shouldSkipHotkey(e)) return;
-      if (markerActive) return;
+      if (markerActive || modalOpen) return;
       // Space advances; Shift+Space goes back (audit C13). PageDown/Up
       // mirror Space/Shift+Space for users on full keyboards. All resolve
       // in reading order via the direction-aware onNext/onPrev.
@@ -299,6 +303,7 @@ export function useReaderKeymap(opts: {
     direction,
     groups,
     markerActive,
+    modalOpen,
     onCollapseChrome,
     onDismissEndCard,
     onNext,

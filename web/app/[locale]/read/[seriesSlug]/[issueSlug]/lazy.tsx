@@ -189,3 +189,11 @@ export const MarkerDrawer = dynamic(
   () => import("./MarkerDrawer").then((m) => m.MarkerDrawer),
   { ssr: false },
 );
+
+export const preloadPageWall = () => import("./PageWall");
+/** Page wall: every page of the issue as a full-screen grid. Mounted on
+ *  first open and kept mounted so its close animation plays. */
+export const PageWall = dynamic(
+  () => import("./PageWall").then((m) => m.PageWall),
+  { ssr: false },
+);

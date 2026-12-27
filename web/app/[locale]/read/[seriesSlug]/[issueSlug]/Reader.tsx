@@ -125,6 +125,7 @@ import {
   MarkerOverlay,
   PageStrip,
   PageTextPanel,
+  PageWall,
   ProgressUnavailableBanner,
   ReaderChrome,
   ReaderFirstRunOverlay,
@@ -134,6 +135,7 @@ import {
 import { ReaderSkipLinks } from "./ReaderSkipLinks";
 import { usePageAltText, usePageTextPanel } from "@/lib/reader/page-text";
 import { useMarkerDrawer } from "@/lib/reader/marker-drawer";
+import { usePageWall } from "@/lib/reader/page-wall";
 import {
   flushSeriesPrefs,
   setSeriesPrefTransport,
@@ -382,6 +384,13 @@ export function Reader({
     setMarkerDrawerMounted(true);
   }
   useEffect(() => () => useMarkerDrawer.getState().setOpen(false), []);
+  // And for the page wall.
+  const pageWallOpen = usePageWall((s) => s.open);
+  const [pageWallMounted, setPageWallMounted] = useState(false);
+  if (pageWallOpen && !pageWallMounted) {
+    setPageWallMounted(true);
+  }
+  useEffect(() => () => usePageWall.getState().setOpen(false), []);
 
   // First-run orientation overlay (audit C5). Read the localStorage flag
   // via useSyncExternalStore so it's SSR-safe (server snapshot = "seen",
@@ -1215,6 +1224,7 @@ export function Reader({
     currentPage,
     markerActive:
       markerModeForKeybinds !== "idle" || pendingMarkerForKeybinds !== null,
+    modalOpen: pageWallOpen,
     showEndCard,
     chromeOrStripVisible: chromeVisible || pageStripVisible,
     bookmarkPages,
@@ -1809,6 +1819,16 @@ export function Reader({
           issueId={issueId}
           pages={viewMode === "double" ? visiblePages : [currentPage]}
           direction={direction}
+        />
+      ) : null}
+      {pageWallMounted ? (
+        <PageWall
+          issueId={issueId}
+          totalPages={totalPages}
+          visiblePages={viewMode === "double" ? visiblePages : [currentPage]}
+          direction={direction}
+          pages={pages}
+          urlVersion={pageUrlVersion}
         />
       ) : null}
       {markerDrawerMounted ? (

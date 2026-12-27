@@ -8,6 +8,7 @@ import {
   BookmarkCheck,
   EyeOff,
   ImageIcon,
+  LayoutGrid,
   ListOrdered,
   Maximize2,
   Minimize2,
@@ -55,9 +56,10 @@ import { useReaderWakeLock } from "@/lib/reader/use-wake-lock";
 import { usePageTextPanel } from "@/lib/reader/page-text";
 // Lazy: the settings body (sliders, switches, segmented controls) only
 // loads when the popover is first opened or the gear shows intent.
-import { ReaderSettings, preloadReaderSettings } from "./lazy";
+import { ReaderSettings, preloadPageWall, preloadReaderSettings } from "./lazy";
 import { useMarkerDrawer } from "@/lib/reader/marker-drawer";
-import { useIsPhone } from "@/lib/ui/use-is-phone";
+import { PAGE_WALL_OPENER_ATTR, usePageWall } from "@/lib/reader/page-wall";
+import { useIsPhone, useMediaQuery } from "@/lib/ui/use-is-phone";
 import { ReadingProgress } from "./ReadingProgress";
 import { PageScrubber } from "./PageScrubber";
 
@@ -151,6 +153,16 @@ export function ReaderChrome({
   }, [exit, exitUrl, router]);
 
   const narrow = useNarrowChrome();
+  const roomyPhone = useMediaQuery(PAGE_WALL_BUTTON_QUERY);
+  // A phone bar has room for a fifth button only beside a plain
+  // "Page 14 / 32": the incognito and RTL chips and a spread's page range
+  // each need that space, and the wall then opens from the More menu.
+  const pageWallInBar =
+    !narrow ||
+    (roomyPhone &&
+      !incognito &&
+      direction !== "rtl" &&
+      visiblePages?.length !== 2);
 
   return (
     <TooltipProvider delayDuration={250}>
@@ -226,8 +238,12 @@ export function ReaderChrome({
         <span className="ml-auto flex shrink-0 items-center gap-1 [--folio-tap-x:2px]">
           <BookmarkToggleButton issueId={issueId} pageIndex={currentPage} />
           <FavoriteToggleButton issueId={issueId} pageIndex={currentPage} />
+          {pageWallInBar ? <PageWallButton /> : null}
           {narrow ? (
-            <MoreMenuButton pageIndex={currentPage} />
+            <MoreMenuButton
+              pageIndex={currentPage}
+              withPageWall={!pageWallInBar}
+            />
           ) : (
             <>
               <MarkerMenuButton issueId={issueId} pageIndex={currentPage} />
@@ -564,7 +580,15 @@ function MarkerMenuItems({ pageIndex }: { pageIndex: number }) {
 
 /** Phone-width overflow menu: everything that doesn't fit beside the page
  *  counter at 390pt. Pins the chrome while open, like the other menus. */
-function MoreMenuButton({ pageIndex }: { pageIndex: number }) {
+function MoreMenuButton({
+  pageIndex,
+  withPageWall,
+}: {
+  pageIndex: number;
+  /** The bar has no room for the page-wall button; list it here. */
+  withPageWall: boolean;
+}) {
+  const setPageWallOpen = usePageWall((s) => s.setOpen);
   const setChromePinned = useReaderStore((s) => s.setChromePinned);
   const pageTextOpen = usePageTextPanel((s) => s.open);
   const togglePageText = usePageTextPanel((s) => s.toggle);
@@ -579,6 +603,7 @@ function MoreMenuButton({ pageIndex }: { pageIndex: number }) {
             <button
               type="button"
               aria-label="More reader tools"
+              {...(withPageWall ? { [PAGE_WALL_OPENER_ATTR]: "" } : {})}
               className="folio-tap focus-visible:ring-ring data-[state=open]:bg-accent/25 data-[state=open]:text-accent inline-flex h-9 w-9 items-center justify-center rounded-md text-neutral-100 transition-colors hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:outline-none [&_svg]:size-4"
             >
               <MoreHorizontal />
@@ -588,6 +613,15 @@ function MoreMenuButton({ pageIndex }: { pageIndex: number }) {
         <TooltipContent side="bottom">More</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" sideOffset={8} className="min-w-[18rem]">
+        {withPageWall ? (
+          <>
+            <DropdownMenuItem onSelect={() => setPageWallOpen(true)}>
+              <LayoutGrid className="size-4" />
+              All pages
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
         <MarkerMenuItems pageIndex={pageIndex} />
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={togglePageText}>
@@ -644,6 +678,39 @@ function ChromeShortcut({
  *  bar; the swap happens on hydration. Shared with toasts and the grid
  *  controls via `useIsPhone`. */
 const useNarrowChrome = useIsPhone;
+
+/** Narrowest viewport whose phone bar fits the page-wall button. */
+const PAGE_WALL_BUTTON_QUERY = "(min-width: 390px)";
+
+function preloadPageWallOnIntent() {
+  void preloadPageWall();
+}
+
+/** Opens the page wall: every page of the issue as a grid. */
+function PageWallButton() {
+  const setOpen = usePageWall((s) => s.setOpen);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="All pages"
+          aria-haspopup="dialog"
+          {...{ [PAGE_WALL_OPENER_ATTR]: "" }}
+          // Warm the lazy chunk on intent, like the settings gear.
+          onPointerEnter={preloadPageWallOnIntent}
+          onFocus={preloadPageWallOnIntent}
+          onPointerDown={preloadPageWallOnIntent}
+          className="folio-tap focus-visible:ring-ring inline-flex h-9 w-9 items-center justify-center rounded-md text-neutral-100 transition-colors hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:outline-none [&_svg]:size-4"
+        >
+          <LayoutGrid />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">All pages</TooltipContent>
+    </Tooltip>
+  );
+}
 
 function ChromeIconButton({
   label,

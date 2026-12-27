@@ -21,7 +21,7 @@
  */
 
 const SELECTOR =
-  '[data-slot="sheet-content"][data-side="bottom"], [data-slot="dialog-content"]:not([data-search-sheet])';
+  '[data-slot="sheet-content"][data-side="bottom"], [data-slot="dialog-content"]:not([data-search-sheet], [data-fullscreen])';
 /** Pixels from the sheet's top edge that count as the grab handle. */
 const HANDLE_ZONE = 32;
 const SLOP = 8;

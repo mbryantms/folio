@@ -209,6 +209,8 @@ describe("ReaderChrome (jsdom)", () => {
       expect(screen.queryByRole("button", { name: "Marker tools" })).toBeNull();
       expect(screen.queryByRole("button", { name: /page text/ })).toBeNull();
       expect(screen.queryByRole("button", { name: /markers/i })).toBeNull();
+      // No room beside the incognito chip: All pages is in the menu.
+      expect(screen.queryByRole("button", { name: "All pages" })).toBeNull();
       // Still in the bar: exit, page counter, bookmark, favourite, settings.
       for (const name of [
         "Exit reader",
@@ -229,6 +231,9 @@ describe("ReaderChrome (jsdom)", () => {
       const note = await screen.findByRole("menuitem", { name: /add note/i });
       expect(
         await screen.findByRole("menuitem", { name: /show page text/i }),
+      ).toBeTruthy();
+      expect(
+        await screen.findByRole("menuitem", { name: "All pages" }),
       ).toBeTruthy();
       await act(async () => {
         fireEvent.click(note);
@@ -262,6 +267,7 @@ describe("ReaderChrome (jsdom)", () => {
       "Page 1 / 20; click to jump",
       "Bookmark this page",
       "Favorite this page",
+      "All pages",
       "Marker tools",
       "Show page text",
       "Show markers in this issue",
