@@ -13,6 +13,13 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.99.0](https://github.com/mbryantms/folio/compare/v0.98.1...v0.99.0) (2026-12-28)
+
+
+### Added
+
+* **reader:** size the page line's raised pages to the screen ([#2128](https://github.com/mbryantms/folio/issues/2128)) ([ea124f8](https://github.com/mbryantms/folio/commit/ea124f8d3dcf4140c412261cc7be1404f98acadf))
+
 ## [0.98.1](https://github.com/mbryantms/folio/compare/v0.98.0...v0.98.1) (2026-12-28)
 
 
