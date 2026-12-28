@@ -4,8 +4,27 @@ import * as React from "react";
 
 import type { Direction } from "@/lib/reader/detect";
 import type { PageThumbs } from "@/lib/reader/page-thumbs";
-import { FAN_CARD_W, fanCard, glideStep } from "@/lib/reader/scrub";
+import {
+  FAN_CARD_W,
+  fanCard,
+  fanCardWidth,
+  glideStep,
+} from "@/lib/reader/scrub";
 import { cn } from "@/lib/utils";
+
+function onResize(listener: () => void) {
+  window.addEventListener("resize", listener);
+  return () => window.removeEventListener("resize", listener);
+}
+
+/** Width (px) of the fan's middle card on this screen. */
+export function useFanCardWidth(): number {
+  return React.useSyncExternalStore(
+    onResize,
+    () => fanCardWidth(window.innerWidth, window.innerHeight),
+    () => FAN_CARD_W,
+  );
+}
 
 /** `target`, followed smoothly: every page on the way passes through. */
 export function useGlide(target: number): number {
@@ -41,7 +60,7 @@ export function PageFan({
   thumbs,
   urlFor,
   reach,
-  size = 1,
+  cardWidth,
   onPick,
 }: {
   at: number;
@@ -52,7 +71,8 @@ export function PageFan({
   urlFor: (page: number) => string;
   /** Cards on each side of the middle one. */
   reach: number;
-  size?: number;
+  /** Of the middle card, in px (`useFanCardWidth`). */
+  cardWidth: number;
   /** Makes the cards buttons. */
   onPick?: (page: number) => void;
 }) {
@@ -61,6 +81,7 @@ export function PageFan({
     thumbs.loaded,
     thumbs.loaded,
   );
+  const size = cardWidth / FAN_CARD_W;
   const middle = Math.round(at);
   const cards: React.ReactNode[] = [];
   const from = Math.max(0, Math.ceil(at - reach - 1));
@@ -91,7 +112,7 @@ export function PageFan({
           here && "ring-accent ring-2",
         )}
         style={{
-          width: FAN_CARD_W * size,
+          width: cardWidth,
           transform: `translateX(calc(${x * size}px - 50%)) scale(${scale})`,
           filter: `brightness(${brightness})`,
           opacity,

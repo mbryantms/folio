@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   fanCard,
+  fanCardWidth,
   fanDragPages,
   glideStep,
   scrubAdvance,
@@ -162,6 +163,31 @@ describe("fan", () => {
   it("follows the finger, mirrored in RTL", () => {
     expect(fanDragPages(-78, 1, "ltr")).toBeCloseTo(1);
     expect(fanDragPages(-78, 1, "rtl")).toBeCloseTo(-1);
+  });
+});
+
+describe("fanCardWidth", () => {
+  const tall = (w: number) => w * 1.5;
+  it("grows with the screen, within bounds", () => {
+    const phone = fanCardWidth(390, 844);
+    const laptop = fanCardWidth(1280, 800);
+    const desktop = fanCardWidth(1920, 1000);
+    expect(phone).toBe(125);
+    expect(laptop).toBeGreaterThanOrEqual(phone);
+    expect(desktop).toBeGreaterThan(laptop);
+    expect(fanCardWidth(3840, 2160)).toBe(168);
+  });
+
+  it("leaves both neighbours whole on phones", () => {
+    for (const w of [320, 360, 390, 430]) {
+      const size = fanCardWidth(w, 800) / 80;
+      const { x, scale } = fanCard(1, 4);
+      expect((x + 40 * scale) * size).toBeLessThanOrEqual(w / 2);
+    }
+  });
+
+  it("fits a phone held sideways, between the bar and the buttons", () => {
+    expect(tall(fanCardWidth(844, 390))).toBeLessThan(390 - 56 - 64 - 20);
   });
 });
 

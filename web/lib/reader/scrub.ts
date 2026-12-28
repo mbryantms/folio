@@ -143,6 +143,22 @@ export function scrubAdvance(
 
 /** The fan's own scale: a middle card is this wide (px) at `size` 1. */
 export const FAN_CARD_W = 80;
+const FAN_CARD_MIN_W = 108;
+/** Thumbnails are 400px wide: sharp to here on a 2x screen, and close to
+ *  it on a 3x phone, which never gets this wide a card. */
+const FAN_CARD_MAX_W = 168;
+
+/**
+ * Width (px) of the middle card for a viewport. About a third of the width
+ * at most, so both neighbours fit whole on a phone, and about a quarter of
+ * the height, so the open page stays in view above the fan.
+ */
+export function fanCardWidth(viewportW: number, viewportH: number): number {
+  const byHeight = (viewportH * 0.24 * 2) / 3;
+  return Math.round(
+    clamp(Math.min(viewportW * 0.32, byHeight), FAN_CARD_MIN_W, FAN_CARD_MAX_W),
+  );
+}
 /** From the middle card to its neighbour, and between the ones after. */
 const FAN_STEP = 78;
 const FAN_STEP_FAR = 64;

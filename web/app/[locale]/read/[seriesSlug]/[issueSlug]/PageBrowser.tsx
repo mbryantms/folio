@@ -5,13 +5,12 @@ import { Undo2 } from "lucide-react";
 
 import type { Direction } from "@/lib/reader/detect";
 import type { PageThumbs } from "@/lib/reader/page-thumbs";
-import { fanDragPages } from "@/lib/reader/scrub";
+import { FAN_CARD_W, fanDragPages } from "@/lib/reader/scrub";
 import { SWIPE_IGNORE_ATTR } from "@/lib/reader/use-swipe";
 import { cn } from "@/lib/utils";
 
-import { PageFan, useGlide } from "./PageFan";
+import { PageFan, useFanCardWidth, useGlide } from "./PageFan";
 
-const SIZE = 1.25;
 const REACH = 4;
 const DRAG_SLOP_PX = 6;
 /** How far ahead a flick carries: the distance it would cover in this
@@ -57,6 +56,8 @@ export function PageBrowser({
   onClose: () => void;
 }) {
   const at = useGlide(page);
+  const cardWidth = useFanCardWidth();
+  const size = cardWidth / FAN_CARD_W;
   const drag = React.useRef<{
     id: number;
     startX: number;
@@ -105,7 +106,9 @@ export function PageBrowser({
       />
       <div className="absolute inset-x-0 bottom-[calc(var(--safe-bottom)+var(--page-line-h))] touch-none bg-gradient-to-t from-black via-black/80 to-transparent pt-10 select-none">
         <div
-          className="relative h-40 overflow-x-clip"
+          className="relative overflow-x-clip"
+          // The cards are 2:3; a little air above them is swipeable too.
+          style={{ height: cardWidth * 1.5 + 10 }}
           onPointerDown={(e) => {
             if (drag.current) return;
             swiped.current = false;
@@ -138,7 +141,7 @@ export function PageBrowser({
             d.speed = 0.6 * ((e.clientX - d.lastX) / dt) + 0.4 * d.speed;
             d.lastX = e.clientX;
             d.lastAt = e.timeStamp;
-            onBrowse(inIssue(d.startPage + fanDragPages(dx, SIZE, direction)));
+            onBrowse(inIssue(d.startPage + fanDragPages(dx, size, direction)));
           }}
           onPointerUp={(e) => {
             const d = drag.current;
@@ -148,7 +151,7 @@ export function PageBrowser({
             const resting = e.timeStamp - d.lastAt > 80;
             const carry = resting
               ? 0
-              : fanDragPages(d.speed * FLICK_MS, SIZE, direction);
+              : fanDragPages(d.speed * FLICK_MS, size, direction);
             onBrowse(
               inIssue(
                 Math.round(
@@ -176,7 +179,7 @@ export function PageBrowser({
               thumbs={thumbs}
               urlFor={urlFor}
               reach={REACH}
-              size={SIZE}
+              cardWidth={cardWidth}
               onPick={(p) => {
                 if (swiped.current) return;
                 onPick(p);
