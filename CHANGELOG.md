@@ -13,6 +13,21 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.98.1](https://github.com/mbryantms/folio/compare/v0.98.0...v0.98.1) (2026-12-28)
+
+
+### Dependencies
+
+* lock file maintenance ([#2125](https://github.com/mbryantms/folio/issues/2125)) ([e14ff5b](https://github.com/mbryantms/folio/commit/e14ff5b746f6c7cfaa6ef187faed50c6bc5dbb04))
+* lock file maintenance ([#2126](https://github.com/mbryantms/folio/issues/2126)) ([519e823](https://github.com/mbryantms/folio/commit/519e823ca95f10d439e8ac6744684e4367795c0f))
+* lock file maintenance ([#2127](https://github.com/mbryantms/folio/issues/2127)) ([a27cfff](https://github.com/mbryantms/folio/commit/a27cfff64e6b55eb19211058eb438aab007c775f))
+* update dependency @hookform/resolvers to v7.0.29 ([#2118](https://github.com/mbryantms/folio/issues/2118)) ([87b651f](https://github.com/mbryantms/folio/commit/87b651f3dc9311d3de9145a522f0eaceb2422030))
+* update dependency @tanstack/react-table to v9.3.8 ([#2123](https://github.com/mbryantms/folio/issues/2123)) ([2509f1e](https://github.com/mbryantms/folio/commit/2509f1ee5989b7712a735fdc5f0ca7e96b200ade))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.23 ([#2119](https://github.com/mbryantms/folio/issues/2119)) ([8d8eb99](https://github.com/mbryantms/folio/commit/8d8eb9921f1534494047b024f5884c189f859750))
+* update dependency pnpm to v12.31.0 ([#2121](https://github.com/mbryantms/folio/issues/2121)) ([eb7fc9b](https://github.com/mbryantms/folio/commit/eb7fc9be5069cc3297daaa0e88ae67462be89454))
+* update softprops/action-gh-release digest to 4b16ca3 ([#2122](https://github.com/mbryantms/folio/issues/2122)) ([29783bf](https://github.com/mbryantms/folio/commit/29783bf9ac4761687af1b391271b4048776e5990))
+* update web-dev-tooling (weekly) ([#2124](https://github.com/mbryantms/folio/issues/2124)) ([11e5204](https://github.com/mbryantms/folio/commit/11e5204319645290161b55727cadb3bb25c38a5d))
+
 ## [0.98.0](https://github.com/mbryantms/folio/compare/v0.97.0...v0.98.0) (2026-12-27)
 
 
