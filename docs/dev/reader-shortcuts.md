@@ -473,7 +473,8 @@ continuous bar instead. In RTL it runs right to left.
   While dragging the line, raise the finger to scrub more slowly.
 - The fan (`PageFan.tsx`) is placed by a fractional page that follows its
   target (`glideStep`), so cards slide and trade size as the page changes.
-  A long jump runs past at most eight. Reduced motion skips the glide.
+  A long jump runs past at most eight. Cards are sized to the viewport
+  (`fanCardWidth`): 108 to 168 px wide, about a quarter of its height. Reduced motion skips the glide.
 - Thumbnails load ahead ([`page-thumbs.ts`](../../web/lib/reader/page-thumbs.ts)),
   nearest page first: 30 pages each way once the line has been up for a
   moment, the whole issue once it is used. One the server is still making

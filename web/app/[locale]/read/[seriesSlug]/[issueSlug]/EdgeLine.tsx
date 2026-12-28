@@ -6,7 +6,6 @@ import type { Direction } from "@/lib/reader/detect";
 import { isJump, useJumpBack } from "@/lib/reader/jump-back";
 import { PageThumbs } from "@/lib/reader/page-thumbs";
 import {
-  FAN_CARD_W,
   scrubAdvance,
   scrubFraction,
   scrubKeyTarget,
@@ -22,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { pageThumbUrl, withContentVersion } from "@/lib/urls";
 
 import { PageBrowser } from "./PageBrowser";
-import { PageFan, useGlide } from "./PageFan";
+import { PageFan, useFanCardWidth, useGlide } from "./PageFan";
 import {
   KIND_DISPLAY_ORDER,
   KIND_DOT_BG,
@@ -89,6 +88,7 @@ export function EdgeLine({
   const markerKinds = useMarkerKindsByPage(issueId);
   const trackRef = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState(0);
+  const cardWidth = useFanCardWidth();
   const [preview, setPreview] = React.useState<Preview | null>(null);
   const [browse, setBrowse] = React.useState<Browse | null>(null);
   const [dragging, setDragging] = React.useState(false);
@@ -341,7 +341,9 @@ export function EdgeLine({
             <div
               aria-hidden="true"
               data-testid="page-line-reach"
-              className="absolute inset-x-0 bottom-full h-42"
+              className="absolute inset-x-0 bottom-full"
+              // The cards, and the page number under them.
+              style={{ height: cardWidth * 1.5 + 48 }}
             />
           ) : null}
           <div ref={trackRef} className="relative h-full">
@@ -359,6 +361,7 @@ export function EdgeLine({
                 page={preview.page}
                 slow={preview.slow}
                 width={width}
+                cardWidth={cardWidth}
                 totalPages={totalPages}
                 visiblePages={visiblePages}
                 direction={direction}
@@ -379,6 +382,7 @@ function HoverFan({
   page,
   slow,
   width,
+  cardWidth,
   totalPages,
   direction,
   ...fan
@@ -386,6 +390,7 @@ function HoverFan({
   page: number;
   slow: boolean;
   width: number;
+  cardWidth: number;
   totalPages: number;
   visiblePages: readonly number[];
   direction: Direction;
@@ -400,7 +405,7 @@ function HoverFan({
       data-testid="page-line-preview"
       className="pointer-events-none absolute bottom-full mb-2"
       style={{
-        left: scrubPreviewLeft(x, FAN_CARD_W, width, 0) + FAN_CARD_W / 2,
+        left: scrubPreviewLeft(x, cardWidth, width, 0) + cardWidth / 2,
       }}
     >
       <div className="absolute bottom-7">
@@ -409,6 +414,7 @@ function HoverFan({
           totalPages={totalPages}
           direction={direction}
           reach={FAN_REACH}
+          cardWidth={cardWidth}
           {...fan}
         />
       </div>
