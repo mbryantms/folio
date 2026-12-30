@@ -79,7 +79,7 @@ importers:
         version: link:vendor/cn
       cron-parser:
         specifier: ^5.10.4
-        version: 5.12.0
+        version: 5.12.1
       cronstrue:
         specifier: ^3.38.0
         version: 3.71.0
@@ -3594,8 +3594,8 @@ packages:
   crelt@1.0.7:
     resolution: {integrity: sha512-aK6BbWfhf4U/wCcLHKPJl/xa6VkVstRaPywWtMKGwuOLc/wZTyQYuoxgvZnNsBvv7Kg3YTBQYYBCggcviQczuA==}
 
-  cron-parser@5.12.0:
-    resolution: {integrity: sha512-yDoIDkBWB+pzzd556dl91UxHK+nTZN5HU7a6IONqIP9Ai3YiOuP/FshROunHxE1ty3T4lbFY4Twewr2wANi4xQ==}
+  cron-parser@5.12.1:
+    resolution: {integrity: sha512-MH7hI3BrNqNzFvJy6czIYLVqQPkmFRDzXPf3Y0czmx8+KBaW3P0+TshOYsDixyL8eQbxmekH19cPDUCDXMeJ8w==}
     engines: {node: '>=18'}
 
   cronstrue@3.71.0:
@@ -10013,7 +10013,7 @@ snapshots:
 
   crelt@1.0.7: {}
 
-  cron-parser@5.12.0:
+  cron-parser@5.12.1:
     dependencies:
       luxon: 3.7.2
 
