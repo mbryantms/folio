@@ -13,6 +13,25 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.99.1](https://github.com/mbryantms/folio/compare/v0.99.0...v0.99.1) (2026-12-30)
+
+
+### Dependencies
+
+* update dependency @hookform/resolvers to v7.0.34 ([#2143](https://github.com/mbryantms/folio/issues/2143)) ([537eb83](https://github.com/mbryantms/folio/commit/537eb8350f5ae84f61df64c12ee0d0bab788944e))
+* update dependency @tanstack/react-query to v5.108.10 ([#2130](https://github.com/mbryantms/folio/issues/2130)) ([6918cd1](https://github.com/mbryantms/folio/commit/6918cd1272350716b03cfe90c595c86c24618275))
+* update dependency @tanstack/react-query to v5.108.11 ([#2142](https://github.com/mbryantms/folio/issues/2142)) ([911446f](https://github.com/mbryantms/folio/commit/911446fb838a6566b9615542777504931f8d6d23))
+* update dependency darkseid to v10.0.1 ([#2137](https://github.com/mbryantms/folio/issues/2137)) ([75c9dbd](https://github.com/mbryantms/folio/commit/75c9dbdb2d7a550a4d57db53f65b07190eb72c5c))
+* update dependency metron-tagger to v5.4.1 ([#2138](https://github.com/mbryantms/folio/issues/2138)) ([7fa1e51](https://github.com/mbryantms/folio/commit/7fa1e5100592c120065551aece4e54a389c255c3))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.24 ([#2131](https://github.com/mbryantms/folio/issues/2131)) ([1b7f9ce](https://github.com/mbryantms/folio/commit/1b7f9ce919a9bd042a3e2496f79f0886d26e79f4))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.25 ([#2133](https://github.com/mbryantms/folio/issues/2133)) ([229e46d](https://github.com/mbryantms/folio/commit/229e46d4d8507906165d55073387084406f25405))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.26 ([#2135](https://github.com/mbryantms/folio/issues/2135)) ([bf1d74a](https://github.com/mbryantms/folio/commit/bf1d74a7cfd1e953a4a99eaba7f00462e965f637))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.27 ([#2136](https://github.com/mbryantms/folio/issues/2136)) ([4fa5451](https://github.com/mbryantms/folio/commit/4fa54515e029ea0c1457501ac1e5f01f3468ed7f))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.28 ([#2139](https://github.com/mbryantms/folio/issues/2139)) ([c32edb4](https://github.com/mbryantms/folio/commit/c32edb4da955ba9a3b5accd1422950b2d249d494))
+* update dependency radix-ui to v1.10.0 ([#2134](https://github.com/mbryantms/folio/issues/2134)) ([cc87ba5](https://github.com/mbryantms/folio/commit/cc87ba585095186b3696571cf0fca96e52016a0d))
+* update dependency radix-ui to v1.10.1 ([#2141](https://github.com/mbryantms/folio/issues/2141)) ([0beffe6](https://github.com/mbryantms/folio/commit/0beffe68a56704bc0c0f5eca542f5f639b26d96e))
+* update rust crate metrics-process to v3 ([#2140](https://github.com/mbryantms/folio/issues/2140)) ([17e2376](https://github.com/mbryantms/folio/commit/17e2376c12b6a10dc02af9655ce72c7234e21105))
+
 ## [0.99.0](https://github.com/mbryantms/folio/compare/v0.98.1...v0.99.0) (2026-12-28)
 
 
