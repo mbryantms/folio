@@ -217,7 +217,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"]
 metrics = "0.25"
 metrics-exporter-prometheus = "0.19"
 # process/runtime sampling only; recording is ours (observability::ProcessMetrics)
-metrics-process = { version = "2.4", default-features = false }
+metrics-process = { version = "3.0", default-features = false }
 
 # Errors
 thiserror = "2"
