@@ -38,6 +38,13 @@ profiles are fetched as admins view pages.
    wins. Its requests count against the pooled `entities` resource
    bucket (`rate_limit::ComicVineResource::Entities`), so page views
    never compete with the matcher's volume / issue budgets.
+3. **GCD** (characters, teams, creators; it doesn't link stories to its
+   arcs): a direct fetch by the known id, never a name search, because GCD
+   has many namesakes and nothing to tell them apart. The id comes from an
+   applied GCD issue (story records name their creators and characters by
+   id) or from Metron's `gcd_id`. It fills what the other two left empty
+   and adds `awards` (creators) and `first_published` (characters and
+   teams).
 
 **What is written.**
 
@@ -71,7 +78,7 @@ fetch. `CreatorDetailView` carries `image_url`, `description`, `aliases`,
   the series credits are the measure of a career.
 
 `Facts` gains `born`, `died`, `country`, `hometown`, `website`, `email`,
-`characters_created`, `series_credits` and `story_arc_credits`. The owner chose to store
+`characters_created`, `series_credits`, `story_arc_credits` and `awards`. The owner chose to store
 and show everything ComicVine holds, email and hometown included.
 
 **Which record.** `person` is unique by normalized name, and two real

@@ -1,0 +1,418 @@
+{
+ "id": 2378825,
+ "title": "",
+ "type": {
+  "id": 19,
+  "name": "comic story"
+ },
+ "feature": "",
+ "sequence_number": 1,
+ "page_count": "22.000",
+ "issue": {
+  "id": 276819,
+  "descriptor": "1"
+ },
+ "created": "2018-05-12T17:08:56Z",
+ "modified": "2026-12-04T22:34:20Z",
+ "feature_object": [
+  {
+   "id": 4222,
+   "name": "Invincible",
+   "feature_type": {
+    "id": 1,
+    "name": "story"
+   }
+  }
+ ],
+ "feature_logo": [],
+ "credits": [
+  {
+   "creator": {
+    "id": 19005,
+    "name": "Robert Kirkman"
+   },
+   "role": "script"
+  },
+  {
+   "creator": {
+    "id": 27718,
+    "name": "Cory Walker"
+   },
+   "role": "pencils"
+  },
+  {
+   "creator": {
+    "id": 27718,
+    "name": "Cory Walker"
+   },
+   "role": "inks"
+  },
+  {
+   "creator": {
+    "id": 27050,
+    "name": "Bill Crabtree"
+   },
+   "role": "colors"
+  },
+  {
+   "creator": {
+    "id": 19005,
+    "name": "Robert Kirkman"
+   },
+   "role": "letters"
+  }
+ ],
+ "characters": [
+  {
+   "character": {
+    "id": 43192,
+    "name": "William Clockwell"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 43202,
+    "name": "Debbie Grayson"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 24219,
+    "name": "Mark Grayson"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 24217,
+    "name": "Nolan Grayson"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 54575,
+    "name": "David Hiles"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 24218,
+    "name": "Invincible"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 54574,
+    "name": "Mister Liu"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 24216,
+    "name": "Omni-Man"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 54573,
+    "name": "Art Rosenbaum"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 45232,
+    "name": "Titan"
+   },
+   "role": null
+  }
+ ],
+ "text_credits": {
+  "script": [],
+  "pencils": [],
+  "inks": [],
+  "colors": [],
+  "letters": [],
+  "editing": []
+ },
+ "text_characters": "Derek Sanders (first appearance); Science Dog (first appearance); Steve White (first appearance); Principal Winslow (first appearance)",
+ "synopsis": "",
+ "genre": "superhero",
+ "first_line": "Y'know, you really ruined my afternoon.",
+ "notes": "The first five pages of this story were previewed initially in 'Tech Jacket (2002 series) (Image)' #1 and then subsequently in 'Savage Dragon (Image, 1993 series)' #102 and potentially other Image titles with a November 2002 cover date. \r\nIn house ads for 'Noble Causes: Family Secrets (2002 series)' #3 state it will include the first appearances of Venture and Invincible though on sale dates suggest the preview in Tech Jacket was the first published appearance of Mark Grayson and Invincible.",
+ "keywords": [],
+ "reprint_origins": [],
+ "reprint_targets": [
+  {
+   "id": 1159555,
+   "origin_story": {
+    "id": 2378825,
+    "title": ""
+   },
+   "origin_issue": {
+    "id": 276819,
+    "descriptor": "1",
+    "series_name": "Invincible"
+   },
+   "target_story": {
+    "id": 3574723,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 370507,
+    "descriptor": "1 - Family Matters",
+    "series_name": "Invincible"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1623612,
+   "origin_story": {
+    "id": 2378825,
+    "title": ""
+   },
+   "origin_issue": {
+    "id": 276819,
+    "descriptor": "1",
+    "series_name": "Invincible"
+   },
+   "target_story": {
+    "id": 4682978,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 647841,
+    "descriptor": "1",
+    "series_name": "Tech Jacket"
+   },
+   "notes": ""
+  },
+  {
+   "id": 495902,
+   "origin_story": {
+    "id": 2378825,
+    "title": ""
+   },
+   "origin_issue": {
+    "id": 276819,
+    "descriptor": "1",
+    "series_name": "Invincible"
+   },
+   "target_story": {
+    "id": 2378268,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 797870,
+    "descriptor": "1",
+    "series_name": "Image Firsts: Invincible"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1056278,
+   "origin_story": {
+    "id": 2378825,
+    "title": ""
+   },
+   "origin_issue": {
+    "id": 276819,
+    "descriptor": "1",
+    "series_name": "Invincible"
+   },
+   "target_story": {
+    "id": 3376890,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 840961,
+    "descriptor": "1 - Kwestie van familie",
+    "series_name": "Invincible"
+   },
+   "notes": ""
+  },
+  {
+   "id": 834627,
+   "origin_story": {
+    "id": 2378825,
+    "title": ""
+   },
+   "origin_issue": {
+    "id": 276819,
+    "descriptor": "1",
+    "series_name": "Invincible"
+   },
+   "target_story": {
+    "id": 1099984,
+    "title": "¡Has Destrozado mi Tarde!"
+   },
+   "target_issue": {
+    "id": 944599,
+    "descriptor": "1",
+    "series_name": "Invencible"
+   },
+   "notes": ""
+  },
+  {
+   "id": 849120,
+   "origin_story": {
+    "id": 2378825,
+    "title": ""
+   },
+   "origin_issue": {
+    "id": 276819,
+    "descriptor": "1",
+    "series_name": "Invincible"
+   },
+   "target_story": {
+    "id": 1573071,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 1170952,
+    "descriptor": "1",
+    "series_name": "Invincible: The Ultimate Collection"
+   },
+   "notes": ""
+  },
+  {
+   "id": 708029,
+   "origin_story": {
+    "id": 2378825,
+    "title": ""
+   },
+   "origin_issue": {
+    "id": 276819,
+    "descriptor": "1",
+    "series_name": "Invincible"
+   },
+   "target_story": {
+    "id": 2966895,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 2131922,
+    "descriptor": "1",
+    "series_name": "Invincible #1 Free Comic Book Day"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1348122,
+   "origin_story": {
+    "id": 2378825,
+    "title": ""
+   },
+   "origin_issue": {
+    "id": 276819,
+    "descriptor": "1",
+    "series_name": "Invincible"
+   },
+   "target_story": {
+    "id": 4025244,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 2158807,
+    "descriptor": "1",
+    "series_name": "Image Comics"
+   },
+   "notes": ""
+  },
+  {
+   "id": 742456,
+   "origin_story": {
+    "id": 2378825,
+    "title": ""
+   },
+   "origin_issue": {
+    "id": 276819,
+    "descriptor": "1",
+    "series_name": "Invincible"
+   },
+   "target_story": {
+    "id": 3069841,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 2174383,
+    "descriptor": "1",
+    "series_name": "Invincible #1 Local Comic Shop Day"
+   },
+   "notes": ""
+  },
+  {
+   "id": 772020,
+   "origin_story": {
+    "id": 2378825,
+    "title": ""
+   },
+   "origin_issue": {
+    "id": 276819,
+    "descriptor": "1",
+    "series_name": "Invincible"
+   },
+   "target_story": {
+    "id": 3166264,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 2217170,
+    "descriptor": "",
+    "series_name": "Invincible #1 Amazon Animated Series Promo"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1604704,
+   "origin_story": {
+    "id": 2378825,
+    "title": ""
+   },
+   "origin_issue": {
+    "id": 276819,
+    "descriptor": "1",
+    "series_name": "Invincible"
+   },
+   "target_story": {
+    "id": 4622686,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 2496552,
+    "descriptor": "",
+    "series_name": "Invincible #1 Facsimile Edition"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1209029,
+   "origin_story": {
+    "id": 2378825,
+    "title": ""
+   },
+   "origin_issue": {
+    "id": 276819,
+    "descriptor": "1",
+    "series_name": "Invincible"
+   },
+   "target_story": {
+    "id": 3694247,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 2514264,
+    "descriptor": "1",
+    "series_name": "Invencible"
+   },
+   "notes": ""
+  }
+ ]
+}

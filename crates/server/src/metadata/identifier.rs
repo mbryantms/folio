@@ -229,11 +229,22 @@ pub fn canonical_url(source: Source, entity_type: &str, external_id: &str) -> Op
             Some(format!("https://metron.cloud/universe/{external_id}/"))
         }
 
-        // GCD — series + issue have stable detail pages.
+        // GCD — people are "creators", teams are "groups".
         (Source::Gcd, "series") => Some(format!("https://www.comics.org/series/{external_id}/")),
         (Source::Gcd, "issue") => Some(format!("https://www.comics.org/issue/{external_id}/")),
         (Source::Gcd, "publisher") => {
             Some(format!("https://www.comics.org/publisher/{external_id}/"))
+        }
+        (Source::Gcd, "person") => Some(format!("https://www.comics.org/creator/{external_id}/")),
+        (Source::Gcd, "character") => {
+            Some(format!("https://www.comics.org/character/{external_id}/"))
+        }
+        (Source::Gcd, "team") => Some(format!("https://www.comics.org/group/{external_id}/")),
+        (Source::Gcd, "universe") => {
+            Some(format!("https://www.comics.org/universe/{external_id}/"))
+        }
+        (Source::Gcd, "story_arc") => {
+            Some(format!("https://www.comics.org/story_arc/{external_id}/"))
         }
 
         // Marvel — public site uses slug-shaped URLs but the numeric

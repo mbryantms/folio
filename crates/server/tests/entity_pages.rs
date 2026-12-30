@@ -2078,6 +2078,68 @@ async fn creator_profile_merges_metron_and_comicvine() {
     assert_eq!(searches_after, 1, "a linked creator is fetched by id");
 }
 
+/// GCD completes a profile by id: the id comes from an applied GCD issue
+/// (or Metron's `gcd_id`), never from a name search.
+#[tokio::test]
+async fn gcd_fills_the_profile_of_a_creator_it_is_linked_to() {
+    let cv = MockServer::start().await;
+    let metron = MockServer::start().await;
+    let gcd = MockServer::start().await;
+    let app = TestApp::spawn_with_all_providers(cv.uri(), metron.uri(), gcd.uri()).await;
+    let f = fixture(&app).await;
+    let empty =
+        || json(serde_json::json!({"count": 0, "next": null, "previous": null, "results": []}));
+    Mock::given(path("/api/creator/"))
+        .respond_with(empty())
+        .mount(&metron)
+        .await;
+    common::gcd::FakeGcd::new()
+        .with_record(
+            "creators/600",
+            serde_json::json!({
+                "id": 600, "gcd_official_name": "Bill Finger", "bio": "Wrote Batman.",
+                "birth_country": "us",
+                "birth_date": {"value": "1914-02-08", "precision": "day"},
+                "death_date": {"value": "1974-01-18", "precision": "day"},
+                "name_details": [{"id": 1, "name": "Milton Finger"}],
+                "awards": [{"id": 1, "name": "Will Eisner Hall of Fame", "year": 1999}]
+            }),
+        )
+        .mount(&gcd)
+        .await;
+    let linked = add_creator(&f.db, "bill-finger", "Bill Finger", &f.a_issues[0]).await;
+    let unlinked = add_creator(&f.db, "jane-doe", "Jane Doe", &f.a_issues[0]).await;
+    server::metadata::writers::set_external_id(
+        &f.db,
+        "person",
+        &linked.to_string(),
+        &server::metadata::identifier::Identifier::with_canonical_url(
+            server::metadata::identifier::Source::Gcd,
+            "600",
+            "person",
+        ),
+        server::metadata::writers::SetBy::Provider(server::metadata::identifier::Source::Gcd),
+    )
+    .await
+    .unwrap();
+    for id in [linked, unlinked] {
+        let _ = server::jobs::entity_enrich::process(&app.state(), ProfileKind::Person, id).await;
+    }
+    let (_, body) = get_json(&app, "/api/creators/bill-finger", &f.admin).await;
+    assert_eq!(body["description"], "Wrote Batman.", "{body}");
+    let p = &body["profile"];
+    let facts = &p["facts"];
+    assert_eq!(facts["born"], "1914-02-08");
+    assert_eq!(facts["country"], "United States");
+    assert_eq!(facts["awards"][0], "Will Eisner Hall of Fame (1999)");
+    assert!(
+        link_pairs(&body).contains(&("gcd".into(), "600".into())),
+        "{body}"
+    );
+    // The unlinked creator cost GCD nothing.
+    assert_eq!(common::gcd::v2_requests(&gcd).await, ["creators/600/"]);
+}
+
 /// The lazy model, as for characters: a reader's view queues nothing, an
 /// admin's first view queues one fetch, and Refresh is admin-only and
 /// audited as `admin.entity.refresh_profile`.

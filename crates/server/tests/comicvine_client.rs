@@ -520,6 +520,7 @@ async fn search_issue_filters_by_volume_when_id_known() {
             issue_number: "1".into(),
             cover_year: None,
             limit: 5,
+            barcodes: Vec::new(),
         })
         .await
         .expect("search_issue");
@@ -604,6 +605,7 @@ async fn search_issue_by_name_asks_the_matching_volumes_for_the_number() {
             issue_number: "014".into(),
             cover_year: Some(1993),
             limit: 5,
+            barcodes: Vec::new(),
         })
         .await
         .expect("search_issue");

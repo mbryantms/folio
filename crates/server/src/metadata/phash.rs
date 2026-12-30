@@ -523,8 +523,8 @@ pub async fn fetch_and_hash_cover<C: ConnectionTrait>(
     .await
     {
         Ok(fetched) => fetched,
-        Err(crate::util::ssrf::FetchBytesError::Challenged { host, .. }) => {
-            crate::metadata::cover_block::note_blocked(&host);
+        Err(crate::util::ssrf::FetchBytesError::Challenged { .. }) => {
+            crate::metadata::cover_block::note_blocked(url);
             return None;
         }
         Err(e) => {

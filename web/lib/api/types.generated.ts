@@ -11299,6 +11299,8 @@ export interface components {
         ExternalSource: "metron" | "comicvine" | "gcd";
         /** @description Fact sheet. Fields a kind doesn't carry stay empty. */
         Facts: {
+            /** @description Awards the creator received, `"Will Eisner Award (2013)"`. */
+            awards?: string[];
             birthday?: string | null;
             /** @description Date of birth, `YYYY-MM-DD` when the provider has a full date. */
             born?: string | null;
@@ -11309,6 +11311,11 @@ export interface components {
             died?: string | null;
             email?: string | null;
             first_appearance?: components["schemas"]["FirstAppearance"] | null;
+            /**
+             * Format: int32
+             * @description Year a character or team was first published.
+             */
+            first_published?: number | null;
             gender?: string | null;
             hometown?: string | null;
             /** @description Team members (teams only). */

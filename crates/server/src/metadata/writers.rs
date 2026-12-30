@@ -2566,7 +2566,9 @@ async fn insert_cover_row(
         ordinal: Set(write.ordinal),
         source_provider: Set(write.identifier.map(|i| i.source.as_str().into())),
         source_external_id: Set(write.identifier.map(|i| i.id.clone())),
-        source_url: Set(write.source_url.map(str::to_owned)),
+        source_url: Set(write
+            .source_url
+            .map(|u| crate::metadata::cover_block::stable_url(u).into_owned())),
         variant_label: Set(write.variant_label.map(str::to_owned)),
         variant_artist_person_id: Set(write.variant_artist_person_id),
         local_path: Set(rel_path),
@@ -2985,7 +2987,7 @@ pub async fn fetch_cover_bytes(url: &str) -> Result<Vec<u8>, CoverFetchError> {
     {
         Ok(f) => f,
         Err(crate::util::ssrf::FetchBytesError::Challenged { host, .. }) => {
-            crate::metadata::cover_block::note_blocked(&host);
+            crate::metadata::cover_block::note_blocked(url);
             return Err(CoverFetchError::Blocked { host });
         }
         Err(e) => return Err(e.into()),
@@ -3171,7 +3173,9 @@ pub async fn set_issue_variants(
             ordinal: Set(ordinal),
             source_provider: Set(provider_str.clone()),
             source_external_id: Set(source_external_id),
-            source_url: Set(Some(image_url.to_owned())),
+            source_url: Set(Some(
+                crate::metadata::cover_block::stable_url(image_url).into_owned(),
+            )),
             variant_label: Set(variant_label),
             variant_artist_person_id: Set(None),
             local_path: Set(local_path),

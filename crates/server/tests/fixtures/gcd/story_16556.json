@@ -1,0 +1,2056 @@
+{
+ "id": 130268,
+ "title": "The Fantastic Four!",
+ "type": {
+  "id": 19,
+  "name": "comic story"
+ },
+ "feature": "",
+ "sequence_number": 2,
+ "page_count": "13.000",
+ "issue": {
+  "id": 16556,
+  "descriptor": "1"
+ },
+ "created": "2003-05-31T00:00:00Z",
+ "modified": "2026-07-25T01:39:27Z",
+ "feature_object": [
+  {
+   "id": 400,
+   "name": "Fantastic Four",
+   "feature_type": {
+    "id": 1,
+    "name": "story"
+   }
+  }
+ ],
+ "feature_logo": [],
+ "credits": [
+  {
+   "creator": {
+    "id": 12304,
+    "name": "Stan Lee"
+   },
+   "role": "script"
+  },
+  {
+   "creator": {
+    "id": 2,
+    "name": "Jack Kirby"
+   },
+   "role": "pencils"
+  },
+  {
+   "creator": {
+    "id": 4816,
+    "name": "George Klein"
+   },
+   "role": "inks"
+  },
+  {
+   "creator": {
+    "id": 12247,
+    "name": "Sol Brodsky"
+   },
+   "role": "inks"
+  },
+  {
+   "creator": {
+    "id": 12300,
+    "name": "Stan Goldberg"
+   },
+   "role": "colors"
+  },
+  {
+   "creator": {
+    "id": 780,
+    "name": "Artie Simek"
+   },
+   "role": "letters"
+  }
+ ],
+ "characters": [
+  {
+   "character": {
+    "id": 6280,
+    "name": "Ben Grimm"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 6282,
+    "name": "The Human Torch"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 3751,
+    "name": "Invisible Girl"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 6273,
+    "name": "Mister Fantastic"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 6272,
+    "name": "Reed Richards"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 6279,
+    "name": "Johnny Storm"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 6275,
+    "name": "Susan Storm"
+   },
+   "role": null
+  },
+  {
+   "character": {
+    "id": 6281,
+    "name": "The Thing"
+   },
+   "role": null
+  }
+ ],
+ "text_credits": {
+  "script": [],
+  "pencils": [],
+  "inks": [],
+  "colors": [],
+  "letters": [],
+  "editing": []
+ },
+ "text_characters": "the Mayor of Central City; Central City Police Department [Pete; unnamed members]; National Guard unnamed members",
+ "synopsis": "Dr. Reed Richards takes his friends on a rocket trip that changes their lives forever.",
+ "genre": "superhero",
+ "first_line": "With the sudden fury of a thunderbolt, a flare is shot into the sky over Central City!",
+ "notes": "Characters, synopsis: Added by Per Sandell (2005-12-05). \r\n\r\nTimely-Atlas expert Michael Vassallo has examined hundreds of known Klein art and inking samples, as has Nick Caputo, and both agree that Klein is the primary inker, with alterations likely by Sol Brodsky.  \r\n\r\nIn the letters page of issue #281 it states according to Roz and Jack Kirby, via Steve Leialoha, that it was Artie Simek who inked the first issue of FF and that Sol Brodsky started inking with issue #2 (Brodsky actually started inking with # 3). Previous indexer credited Chris Rule as possible inker.",
+ "keywords": [
+  "automobiles",
+  "rockets",
+  "spacecraft",
+  "missiles",
+  "parachutes",
+  "Central City",
+  "fighter jets",
+  "National Guard",
+  "cosmic rays",
+  "flare guns",
+  "Fantasti-Flare"
+ ],
+ "reprint_origins": [],
+ "reprint_targets": [
+  {
+   "id": 28057,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 134782,
+    "title": "Origin of the Fantastic Four"
+   },
+   "target_issue": {
+    "id": 17360,
+    "descriptor": "1",
+    "series_name": "Fantastic Four Annual"
+   },
+   "notes": ""
+  },
+  {
+   "id": 123032,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 163825,
+    "title": "I Fantastici Quattro"
+   },
+   "target_issue": {
+    "id": 23553,
+    "descriptor": "4",
+    "series_name": "L'Incredibile Devil"
+   },
+   "notes": ""
+  },
+  {
+   "id": 123026,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 166357,
+    "title": "I Fantastici Quattro"
+   },
+   "target_issue": {
+    "id": 24153,
+    "descriptor": "1",
+    "series_name": "I Fantastici Quattro"
+   },
+   "notes": ""
+  },
+  {
+   "id": 28055,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 180113,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 27016,
+    "descriptor": "",
+    "series_name": "Origins of Marvel Comics"
+   },
+   "notes": ""
+  },
+  {
+   "id": 123027,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 185009,
+    "title": "I Fantastici Quattro"
+   },
+   "target_issue": {
+    "id": 28211,
+    "descriptor": "100",
+    "series_name": "I Fantastici Quattro"
+   },
+   "notes": ""
+  },
+  {
+   "id": 28052,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 239200,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 42261,
+    "descriptor": "2",
+    "series_name": "Marvel Masterworks"
+   },
+   "notes": ""
+  },
+  {
+   "id": 28054,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 359447,
+    "title": "The Fantastic Four! [Part 1]"
+   },
+   "target_issue": {
+    "id": 97741,
+    "descriptor": "81445",
+    "series_name": "Marvel Comics' The Fantastic Four"
+   },
+   "notes": ""
+  },
+  {
+   "id": 123029,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 934071,
+    "title": "Fantastiska Fyran"
+   },
+   "target_issue": {
+    "id": 110468,
+    "descriptor": "1/1978",
+    "series_name": "Atlanticserien"
+   },
+   "notes": "original title: The Fantastic Four!"
+  },
+  {
+   "id": 28053,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 399191,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 124001,
+    "descriptor": "[nn]",
+    "series_name": "The Fantastic Four: The Secret Story of Marvel's Cosmic Quartet"
+   },
+   "notes": ""
+  },
+  {
+   "id": 123030,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 422021,
+    "title": "The Fantastic Four"
+   },
+   "target_issue": {
+    "id": 134385,
+    "descriptor": "1",
+    "series_name": "Essential Fantastic Four"
+   },
+   "notes": "black & white"
+  },
+  {
+   "id": 123056,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 407671,
+    "title": "Book I: The Saga Begins...!"
+   },
+   "target_issue": {
+    "id": 211524,
+    "descriptor": "1",
+    "series_name": "The Marvel Saga the Official History of the Marvel Universe"
+   },
+   "notes": ""
+  },
+  {
+   "id": 123031,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 415750,
+    "title": "The Fantastic Four"
+   },
+   "target_issue": {
+    "id": 246583,
+    "descriptor": "1",
+    "series_name": "Fantastic Four Omnibus"
+   },
+   "notes": ""
+  },
+  {
+   "id": 28050,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1009644,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 274289,
+    "descriptor": "9",
+    "series_name": "The 100 Greatest Marvels of All Time"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1232026,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3747582,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 278142,
+    "descriptor": "1",
+    "series_name": "Marvel Masterworks: The Fantastic Four"
+   },
+   "notes": ""
+  },
+  {
+   "id": 28049,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 501996,
+    "title": "The Origin of the Fantastic Four"
+   },
+   "target_issue": {
+    "id": 311008,
+    "descriptor": "1",
+    "series_name": "Fantastic Four Legends: Unstable Molecules"
+   },
+   "notes": "pages 9-13 only"
+  },
+  {
+   "id": 248074,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1487172,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 332531,
+    "descriptor": "32",
+    "series_name": "Creepy Worlds"
+   },
+   "notes": ""
+  },
+  {
+   "id": 368260,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1168250,
+    "title": "The Fantastic Four"
+   },
+   "target_issue": {
+    "id": 334807,
+    "descriptor": "1",
+    "series_name": "The Mighty World of Marvel"
+   },
+   "notes": ""
+  },
+  {
+   "id": 225240,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1416510,
+    "title": "Fantastiske Fire"
+   },
+   "target_issue": {
+    "id": 347378,
+    "descriptor": "1/1968",
+    "series_name": "Fantastiske Fire"
+   },
+   "notes": ""
+  },
+  {
+   "id": 450246,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2195685,
+    "title": "Fantastiske Fire!"
+   },
+   "target_issue": {
+    "id": 347396,
+    "descriptor": "1/1978",
+    "series_name": "Atlantic-serien [Fantastiske Fire]"
+   },
+   "notes": ""
+  },
+  {
+   "id": 28051,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 557881,
+    "title": "The Fantastic Four"
+   },
+   "target_issue": {
+    "id": 351954,
+    "descriptor": "",
+    "series_name": "Origins of Marvel Comics Revised Edition"
+   },
+   "notes": ""
+  },
+  {
+   "id": 478139,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2309503,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 368344,
+    "descriptor": "112",
+    "series_name": "Wham!"
+   },
+   "notes": ""
+  },
+  {
+   "id": 484510,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2338834,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 368447,
+    "descriptor": "28",
+    "series_name": "Smash!"
+   },
+   "notes": ""
+  },
+  {
+   "id": 753843,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3108126,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 371185,
+    "descriptor": "",
+    "series_name": "USPS Marvel Comics Limited Edition Comic Book and Stamps Set"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1164482,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": null,
+   "target_issue": {
+    "id": 409154,
+    "descriptor": "",
+    "series_name": "Clásicos Del Cómic: Los Cuatro Fantásticos"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1164493,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": null,
+   "target_issue": {
+    "id": 409698,
+    "descriptor": "1",
+    "series_name": "Los 4 Fantásticos"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1164496,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": null,
+   "target_issue": {
+    "id": 410916,
+    "descriptor": "1",
+    "series_name": "Los 4 Fantásticos"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1164490,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": null,
+   "target_issue": {
+    "id": 411658,
+    "descriptor": "37",
+    "series_name": "Spider-Man"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1164485,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3688442,
+    "title": "¡Los 4 Fantásticos!"
+   },
+   "target_issue": {
+    "id": 414477,
+    "descriptor": "01",
+    "series_name": "Biblioteca Marvel: Los 4 Fantásticos"
+   },
+   "notes": ""
+  },
+  {
+   "id": 212404,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1369310,
+    "title": "¡Los 4 Fantásticos!"
+   },
+   "target_issue": {
+    "id": 416497,
+    "descriptor": "1",
+    "series_name": "Fantastic Four Classic"
+   },
+   "notes": ""
+  },
+  {
+   "id": 28056,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1021020,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 535955,
+    "descriptor": "72-111",
+    "series_name": "The Fantastic Four"
+   },
+   "notes": "4 pp.; pages 10-13"
+  },
+  {
+   "id": 755519,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3112943,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 535960,
+    "descriptor": "",
+    "series_name": "The Fantastic Four [Golden Book and Record Set]"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1097840,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": null,
+   "target_issue": {
+    "id": 547296,
+    "descriptor": "1",
+    "series_name": "Los 4 Fantásticos"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1164477,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": null,
+   "target_issue": {
+    "id": 568339,
+    "descriptor": "1",
+    "series_name": "Marvel Masterworks: Los 4 Fantásticos"
+   },
+   "notes": ""
+  },
+  {
+   "id": 253257,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1502066,
+    "title": "Hogar mortal hogar"
+   },
+   "target_issue": {
+    "id": 577098,
+    "descriptor": "1",
+    "series_name": "Orígenes Marvel"
+   },
+   "notes": ""
+  },
+  {
+   "id": 496088,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2379314,
+    "title": "Die Fantastischen Vier"
+   },
+   "target_issue": {
+    "id": 598200,
+    "descriptor": "1",
+    "series_name": "Die Fantastischen Vier"
+   },
+   "notes": ""
+  },
+  {
+   "id": 513641,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2426817,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 647366,
+    "descriptor": "1",
+    "series_name": "Fantastic Four Adventures"
+   },
+   "notes": ""
+  },
+  {
+   "id": 143783,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1182664,
+    "title": "Die Fantastischen Vier oder: Wie sie wurden, was sie sind"
+   },
+   "target_issue": {
+    "id": 649694,
+    "descriptor": "36",
+    "series_name": "Die Fantastischen Vier"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1097843,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3464782,
+    "title": "Los Cuatro Fantásticos"
+   },
+   "target_issue": {
+    "id": 681493,
+    "descriptor": "1",
+    "series_name": "Los Cuatro Fantásticos"
+   },
+   "notes": ""
+  },
+  {
+   "id": 345144,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1830172,
+    "title": "Les Fantastiques"
+   },
+   "target_issue": {
+    "id": 716258,
+    "descriptor": "1",
+    "series_name": "Fantask"
+   },
+   "notes": ""
+  },
+  {
+   "id": 157453,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 900453,
+    "title": "Les origines des Fantastiques"
+   },
+   "target_issue": {
+    "id": 716266,
+    "descriptor": "2 - La Saga du Surfer d'Argent",
+    "series_name": "Une Aventure des Fantastiques"
+   },
+   "notes": "Pages 9-13"
+  },
+  {
+   "id": 356597,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1871970,
+    "title": "Les Fantastiques"
+   },
+   "target_issue": {
+    "id": 716308,
+    "descriptor": "1",
+    "series_name": "Marvel"
+   },
+   "notes": "reworked"
+  },
+  {
+   "id": 356917,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1872928,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 747937,
+    "descriptor": "",
+    "series_name": "Marvel Milestone Edition: Fantastic Four #1"
+   },
+   "notes": ""
+  },
+  {
+   "id": 372933,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1929045,
+    "title": "Les Fantastiques"
+   },
+   "target_issue": {
+    "id": 765859,
+    "descriptor": "139",
+    "series_name": "Strange Spécial Origines"
+   },
+   "notes": ""
+  },
+  {
+   "id": 329244,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1758185,
+    "title": "Die Fantastischen Vier"
+   },
+   "target_issue": {
+    "id": 768916,
+    "descriptor": "4 - Die Fantastischen Vier",
+    "series_name": "Klassiker der Comic-Literatur"
+   },
+   "notes": ""
+  },
+  {
+   "id": 925065,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": null,
+   "target_issue": {
+    "id": 774303,
+    "descriptor": "1961-1962",
+    "series_name": "Fantastic Four : L'intégrale"
+   },
+   "notes": ""
+  },
+  {
+   "id": 747445,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3085286,
+    "title": "OI TEΣΣEPIΣ ΦANTAΣTIKOI"
+   },
+   "target_issue": {
+    "id": 811464,
+    "descriptor": "1",
+    "series_name": "Σπάιντερ Μαν [Spider-Man]"
+   },
+   "notes": ""
+  },
+  {
+   "id": 649762,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2794575,
+    "title": "Les Fantastiques"
+   },
+   "target_issue": {
+    "id": 851607,
+    "descriptor": "1",
+    "series_name": "Marvel Classic"
+   },
+   "notes": ""
+  },
+  {
+   "id": 28048,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1069001,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 920671,
+    "descriptor": "1",
+    "series_name": "Marvel Masterworks: The Fantastic Four"
+   },
+   "notes": ""
+  },
+  {
+   "id": 915349,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": null,
+   "target_issue": {
+    "id": 957808,
+    "descriptor": "[1]",
+    "series_name": "Marvel Masterworks: The Fantastic Four"
+   },
+   "notes": ""
+  },
+  {
+   "id": 774976,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3176343,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 979204,
+    "descriptor": "1",
+    "series_name": "The Complete Fantastic Four"
+   },
+   "notes": "Pages 1-8"
+  },
+  {
+   "id": 330245,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1763019,
+    "title": "The Origin of the Fantastic Four Part Two"
+   },
+   "target_issue": {
+    "id": 979205,
+    "descriptor": "2",
+    "series_name": "The Complete Fantastic Four"
+   },
+   "notes": "Pages 9-13 of the original reprinted."
+  },
+  {
+   "id": 116439,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1108118,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 981693,
+    "descriptor": "",
+    "series_name": "Target Fantastic Four Classic: Fantastic Firsts"
+   },
+   "notes": ""
+  },
+  {
+   "id": 438180,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2155877,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 1029774,
+    "descriptor": "",
+    "series_name": "Fantastic Four: Extended Family"
+   },
+   "notes": ""
+  },
+  {
+   "id": 159518,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1226106,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 1120616,
+    "descriptor": "",
+    "series_name": "Maximum Fantastic Four"
+   },
+   "notes": ""
+  },
+  {
+   "id": 159519,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1226108,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 1120616,
+    "descriptor": "",
+    "series_name": "Maximum Fantastic Four"
+   },
+   "notes": ""
+  },
+  {
+   "id": 581041,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2598917,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 1174389,
+    "descriptor": "",
+    "series_name": "Marvel Limited: Fantastic Firsts"
+   },
+   "notes": ""
+  },
+  {
+   "id": 631520,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2740682,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 1205396,
+    "descriptor": "1 - The World's Greatest Comic Magazine",
+    "series_name": "Fantastic Four Epic Collection"
+   },
+   "notes": ""
+  },
+  {
+   "id": 223263,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1410364,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 1261491,
+    "descriptor": "[1981]",
+    "series_name": "Fantastic Four Winter Special"
+   },
+   "notes": ""
+  },
+  {
+   "id": 233309,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 1442093,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 1288157,
+    "descriptor": "",
+    "series_name": "Marvel 75th Anniversary Omnibus"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1164499,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": null,
+   "target_issue": {
+    "id": 1440682,
+    "descriptor": "",
+    "series_name": "Marvel Firsts: The 1960s"
+   },
+   "notes": ""
+  },
+  {
+   "id": 808610,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3284173,
+    "title": "Les Quatre Fantastiques"
+   },
+   "target_issue": {
+    "id": 1446893,
+    "descriptor": "",
+    "series_name": "Iron Man"
+   },
+   "notes": ""
+  },
+  {
+   "id": 634775,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2748668,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 1450615,
+    "descriptor": "8",
+    "series_name": "Οι 4 Φανταστικοί"
+   },
+   "notes": ""
+  },
+  {
+   "id": 395915,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2014710,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 1542265,
+    "descriptor": "1 - Marvel Origins: The 60s",
+    "series_name": "The Ultimate Graphic Novels Collection - Classic"
+   },
+   "notes": ""
+  },
+  {
+   "id": 482919,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2331452,
+    "title": "¡Los Cuatro Fantásticos!"
+   },
+   "target_issue": {
+    "id": 1591240,
+    "descriptor": "1 - Génesis",
+    "series_name": "Marvel Gold. Los 4 Fantásticos"
+   },
+   "notes": ""
+  },
+  {
+   "id": 742228,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3069172,
+    "title": "Die fantastischen Vier!"
+   },
+   "target_issue": {
+    "id": 1634562,
+    "descriptor": "1 - Marvel Origins: Die Sechzigerjahre",
+    "series_name": "Die offizielle Marvel-Comic-Sammlung"
+   },
+   "notes": ""
+  },
+  {
+   "id": 518877,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2441457,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 1720477,
+    "descriptor": "91 - Классика Marvel: 60-е Годы",
+    "series_name": "Marvel. Официальная коллекция комиксов"
+   },
+   "notes": ""
+  },
+  {
+   "id": 526846,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2467951,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 1841554,
+    "descriptor": "",
+    "series_name": "Fantastic Four No. 1 Facsimile Edition"
+   },
+   "notes": ""
+  },
+  {
+   "id": 716071,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 2992773,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 2142303,
+    "descriptor": "[67] - Fantastic Four #1",
+    "series_name": "Komikai Micro Comics Ultimate Marvel"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1097836,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3509482,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 2162368,
+    "descriptor": "6",
+    "series_name": "Marvel Clásico"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1097832,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": null,
+   "target_issue": {
+    "id": 2164486,
+    "descriptor": "2",
+    "series_name": "Marvel-Verse"
+   },
+   "notes": ""
+  },
+  {
+   "id": 757507,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3119360,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 2190750,
+    "descriptor": "1",
+    "series_name": "Fantastic Four No. 1 [Marvel Legends Masterworks Figure Reprint]"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1318923,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3972359,
+    "title": "I Fantastici Quattro"
+   },
+   "target_issue": {
+    "id": 2227657,
+    "descriptor": "[3] - Linus Estate",
+    "series_name": "Supplemento di Linus"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1014644,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3500586,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 2240379,
+    "descriptor": "1 - The Earth's Mightiest Heroes",
+    "series_name": "Mighty Marvel Masterworks: The Fantastic Four"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1038455,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": null,
+   "target_issue": {
+    "id": 2245849,
+    "descriptor": "2 - Quarteto Fantástico 1",
+    "series_name": "Coleção Clássica Marvel"
+   },
+   "notes": ""
+  },
+  {
+   "id": 805665,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3272912,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 2253648,
+    "descriptor": "",
+    "series_name": "Marvel: August 1961 Omnibus"
+   },
+   "notes": ""
+  },
+  {
+   "id": 806058,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3274384,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 2258123,
+    "descriptor": "1",
+    "series_name": "Marvel : Les origines"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1101335,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3473296,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 2277783,
+    "descriptor": "",
+    "series_name": "Fantastic Four No. 1: Panel by Panel"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1101349,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3473316,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 2277783,
+    "descriptor": "",
+    "series_name": "Fantastic Four No. 1: Panel by Panel"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1430822,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": null,
+   "target_issue": {
+    "id": 2386678,
+    "descriptor": "2 - Fantastici Quattro 1: Prigionieri del Dottor Destino!",
+    "series_name": "Super Eroi Classic"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1153672,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3577359,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 2445585,
+    "descriptor": "",
+    "series_name": "Fantastic Firsts"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1184574,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3645871,
+    "title": "¡Los Cuatro Fantásticos!"
+   },
+   "target_issue": {
+    "id": 2477430,
+    "descriptor": "1 - Los 4 Fantásticos 1",
+    "series_name": "Biblioteca Marvel"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1543298,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 4483545,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 2478811,
+    "descriptor": "",
+    "series_name": "Marvel Platinum: The Definitive Fantastic Four"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1199112,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": null,
+   "target_issue": {
+    "id": 2502143,
+    "descriptor": "",
+    "series_name": "Best of the Fantastic Four"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1269550,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 3846954,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 2573365,
+    "descriptor": "",
+    "series_name": "Fantastic Four (Penguin Classics Marvel Collection)"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1477118,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 4335358,
+    "title": "A Fantasztikus Négyes!"
+   },
+   "target_issue": {
+    "id": 2653042,
+    "descriptor": "1",
+    "series_name": "Az ezüstkor hősei: Fantasztikus Négyes"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1424615,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 4211817,
+    "title": "The Fantastic Four!"
+   },
+   "target_issue": {
+    "id": 2721835,
+    "descriptor": "",
+    "series_name": "Fantastic Four No. 1 Facsimile Edition"
+   },
+   "notes": ""
+  },
+  {
+   "id": 1565745,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 4532931,
+    "title": ""
+   },
+   "target_issue": {
+    "id": 2838505,
+    "descriptor": "",
+    "series_name": "Jack Kirby Way"
+   },
+   "notes": "astronaut figures in cover background taken from the final panel of the ninth (numbered) page of story"
+  },
+  {
+   "id": 1591670,
+   "origin_story": {
+    "id": 130268,
+    "title": "The Fantastic Four!"
+   },
+   "origin_issue": {
+    "id": 16556,
+    "descriptor": "1",
+    "series_name": "Fantastic Four"
+   },
+   "target_story": {
+    "id": 4590353,
+    "title": "Ihmeneloset"
+   },
+   "target_issue": {
+    "id": 2859234,
+    "descriptor": "1/1982",
+    "series_name": "Ihmeneloset"
+   },
+   "notes": ""
+  }
+ ]
+}

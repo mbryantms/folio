@@ -1311,6 +1311,7 @@ async fn coverage_links_do_not_duplicate_associated_links() {
         name: "Fantastic Four".into(),
         year: Some(2012),
         url: None,
+        kind: None,
     };
     record_provider_links(db, &series, Source::Metron, Some("1711"), None, &[link])
         .await

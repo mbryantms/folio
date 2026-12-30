@@ -4,9 +4,9 @@
  * `<ProviderCoverImage>` — a provider-CDN cover (`<img>`) that falls back
  * to the grey placeholder when the image can't load.
  *
- * Provider cover URLs are hotlinks to a third-party CDN. Some refuse
- * them outright — GCD's `files1.comics.org` answers every hotlink with a
- * Cloudflare bot challenge (HTTP 403) — and any CDN can 404 a stale
+ * Provider cover URLs are hotlinks to a third-party CDN. A CDN may refuse
+ * them — GCD's `files1.comics.org` has at times answered every hotlink
+ * with a Cloudflare bot challenge (HTTP 403) — and any CDN can 404 a stale
  * URL. Without a fallback the browser paints a broken-image glyph plus
  * the alt text; this swaps in the same placeholder a candidate with no
  * cover URL gets. Applies to every provider, not just GCD.

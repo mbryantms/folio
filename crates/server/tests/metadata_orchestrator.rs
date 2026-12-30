@@ -389,6 +389,7 @@ async fn run_issue_search_buckets_high_when_number_and_name_match() {
         issue_number: "1".into(),
         issue_year: Some(2012),
         format: None,
+        barcodes: Vec::new(),
     };
     let run_id = orchestrator::start_run(
         &app.state().db,
@@ -481,6 +482,7 @@ async fn run_issue_search_range_target_rescues_relaunch_from_year_gate() {
         issue_number: "600".into(),
         issue_year: Some(2012),
         format: None,
+        barcodes: Vec::new(),
     };
 
     let run_with_range = |targets: Vec<EffectiveTarget>| {
@@ -851,6 +853,7 @@ async fn run_issue_search_relaxes_the_narrowed_year_gate_when_cover_confirms() {
         issue_number: "600".into(),
         issue_year: Some(2012),
         format: None,
+        barcodes: Vec::new(),
     };
     let targets = vec![EffectiveTarget {
         source: Source::Metron,

@@ -902,9 +902,12 @@ heuristic versions; a second run marked none.
 
 ## Provider links and external targets (WP-7.8)
 
-Only Metron exposes structured links: series `associated` (untyped,
-symmetric) and issue `reprints`. GCD's REST API serves neither bonds nor
-reprints (deferred until it does), ComicVine has no volume-to-volume links.
+Metron exposes series `associated` (untyped, symmetric) and issue
+`reprints`. GCD's API v2 exposes series bonds, which say outright that one
+series continues another's numbering, and issue reprints. ComicVine has no
+volume-to-volume links. A bond's kind is taken as stated
+(`external::PROVIDER_STATED`, evidence field `series_bond`), not inferred
+from the two series types.
 The provider-side fix (Metron `associated` was always parsed empty; aliases
 now come from `alt_names`; reprints are now persisted) is in
 `docs/dev/metadata-providers.md` ("Metron links"). Reprints feed the WP-7.6
@@ -1033,10 +1036,10 @@ year; only the qualifier of the scope applies), posting to
 
 ### Gaps (WP-7.8)
 
-- **GCD bonds** are deferred: the GCD REST API exposes no series bonds or
-  reprint links. ComicVine has no volume links.
-- External links are read from Metron series details only; a series
-  matched to ComicVine / GCD alone gets none.
+- ComicVine has no volume links, so a series matched to ComicVine alone
+  gets no external links.
+- A GCD bond removed upstream stays recorded: a series fetch that couldn't
+  read the bonds looks the same as one that found none.
 - The reprint hook resolves pending rows by a **direct** provider-id match
   only; the cv / gcd bridge for reprints runs at apply time.
 - External links aren't exported to OPDS feeds.

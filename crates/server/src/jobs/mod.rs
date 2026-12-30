@@ -711,7 +711,7 @@ impl JobRuntime {
             relationship_suggest::handle
         );
         // Provider coverage analyses — concurrency=1. Each run spends the
-        // provider budgets (ComicVine's 200/h, GCD's 100/h); serializing
+        // provider budgets (ComicVine's 200/h, GCD's 200/h); serializing
         // keeps two analyses from racing for the same buckets.
         let monitor = register!(
             monitor,

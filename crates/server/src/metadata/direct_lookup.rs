@@ -201,12 +201,7 @@ pub async fn resolve_issue_id(
     {
         return Err(FallbackReason::ListUnavailable);
     }
-    // GCD dates only the overview pages holding the hinted numbers; the
-    // others ignore the hint.
-    let opts = IssueListOpts {
-        date_hint: vec![canonical.to_owned()],
-        max_pages: 0,
-    };
+    let opts = IssueListOpts::default();
     let list = match coverage::provider_issues_with(&ctx.redis, provider, provider_series_id, &opts)
         .await
     {

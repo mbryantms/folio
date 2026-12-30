@@ -1,0 +1,87 @@
+{
+ "count": 2,
+ "next": null,
+ "previous": null,
+ "results": [
+  {
+   "id": 16556,
+   "series": {
+    "id": 1482,
+    "name": "Fantastic Four"
+   },
+   "number": "1",
+   "volume": "1",
+   "descriptor": "1",
+   "variant_name": "",
+   "title": "",
+   "publication_date": "November 1961",
+   "key_date": "1961-11-00",
+   "on_sale_date": "1961-08-08",
+   "price": "0.10 USD",
+   "page_count": "36.000",
+   "editing_credits": [
+    "Stan Lee"
+   ],
+   "indicia_publisher": {
+    "id": 249,
+    "name": "Canam Publishers Sales Corp."
+   },
+   "brand_emblems": [
+    {
+     "id": 36,
+     "name": "MC"
+    }
+   ],
+   "isbn": "",
+   "barcode": "",
+   "rating": "Approved by the Comics Code Authority",
+   "indicia_frequency": "monthly",
+   "notes": "The date of release is noted in the letters page of *Fantastic Four* #600. It is confirmed by the publication date reported to the U.S. Copyright Office found in the Catalog of Copyright Entries, Third Series, Volume 15, Part 2, Number 2, Periodicals, July-December 1961. Class B periodical. Copyright registration number B917811. Copyright given to Canam Publishers Sales Corp.",
+   "variant_of": null,
+   "keywords": [],
+   "created": "2001-02-06T00:00:00Z",
+   "modified": "2026-07-25T01:39:26Z",
+   "cover_url": "https://files1.comics.org/img/gcd/covers_by_id/21/w400/21867.jpg"
+  },
+  {
+   "id": 1714163,
+   "series": {
+    "id": 1482,
+    "name": "Fantastic Four"
+   },
+   "number": "1",
+   "volume": "1",
+   "descriptor": "1 [British]",
+   "variant_name": "British",
+   "title": "",
+   "publication_date": "November 1961",
+   "key_date": "1961-11-00",
+   "on_sale_date": "",
+   "price": "9d [0-0-9 GBP]",
+   "page_count": "36.000",
+   "editing_credits": [
+    "Stan Lee"
+   ],
+   "indicia_publisher": {
+    "id": 249,
+    "name": "Canam Publishers Sales Corp."
+   },
+   "brand_emblems": [
+    {
+     "id": 36,
+     "name": "MC"
+    }
+   ],
+   "isbn": "",
+   "barcode": "",
+   "rating": "Approved by the Comics Code Authority",
+   "indicia_frequency": "monthly",
+   "notes": "A price variant intended for distribution in the United Kingdom, changes include, regional distributor information appended to indicia, cover date removed.",
+   "variant_of": 16556,
+   "keywords": [],
+   "created": "2017-06-14T16:42:54Z",
+   "modified": "2025-05-01T17:03:54Z",
+   "cover_url": "https://files1.comics.org/img/gcd/covers_by_id/1157/w400/1157906.jpg"
+  }
+ ]
+}

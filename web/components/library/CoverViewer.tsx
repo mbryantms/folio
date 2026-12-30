@@ -104,8 +104,8 @@ export function CoverViewer({
 
           {/* Image — fit within the safe viewport, never upscaled past the
               container. `object-contain` preserves the cover aspect. */}
-          {/* A provider hotlink that refuses to load (GCD's challenged
-              CDN) shows the muted placeholder, not a broken image. */}
+          {/* A provider hotlink that refuses to load (GCD's CDN
+              challenges some) shows the muted placeholder, not a broken image. */}
           <ProviderCoverImage
             key={current.src}
             src={current.src}

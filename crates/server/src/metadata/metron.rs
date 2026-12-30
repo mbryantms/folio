@@ -907,6 +907,7 @@ fn associated_to_ref(a: &MAssociated) -> Option<ProviderSeriesRef> {
         label: label.to_owned(),
         name,
         year,
+        kind: None,
     })
 }
 
@@ -1414,7 +1415,6 @@ impl MetadataProvider for MetronClient {
         };
         let mut out = ProviderSeriesIssues {
             complete: true,
-            dates_complete: true,
             ..Default::default()
         };
         let mut seen: HashSet<String> = HashSet::new();

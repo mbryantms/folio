@@ -3,8 +3,7 @@
 //! ComicVine (existing link → cross-reference bridge → strict search), and
 //! maps the issue ranges those providers file under a different series.
 //!
-//! GCD bodies for Fantastic Four (1961) are the recorded fixtures under
-//! `tests/fixtures/gcd/` (see `gcd_client.rs`). The alternate series
+//! GCD is the in-memory v2 API of `common::gcd`. The alternate series
 //! ("Fantastic Four (1998 series)" #500–501, id 9999) and every Metron
 //! body are synthetic and built inline. No real provider is called.
 
@@ -15,6 +14,7 @@ use axum::{
     http::{Method, Request, StatusCode, header},
 };
 use common::TestApp;
+use common::gcd::{FakeGcd, v2_requests};
 use common::seed::{IssueSeed, SeriesSeed, seed_library};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
@@ -29,17 +29,6 @@ use wiremock::{
 
 // ───────── fixtures + mocks ─────────
 
-fn gcd_fixture(name: &str) -> Value {
-    let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/gcd")
-        .join(format!("{name}.json"));
-    serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap()
-}
-
-fn empty_page() -> Value {
-    json!({"count": 0, "next": null, "previous": null, "results": []})
-}
-
 fn paged(results: Value) -> Value {
     json!({
         "count": results.as_array().map(|a| a.len()).unwrap_or(0),
@@ -49,69 +38,35 @@ fn paged(results: Value) -> Value {
     })
 }
 
-async fn gcd_route(mock: &MockServer, route: &str, body: Value, expect: Option<u64>) {
-    let m = Mock::given(method("GET"))
-        .and(path(route))
-        .respond_with(ResponseTemplate::new(200).set_body_json(body));
-    match expect {
-        Some(n) => m.expect(n).mount(mock).await,
-        None => m.mount(mock).await,
-    }
-}
-
-/// The synthetic GCD series that carries the legacy-numbered #500–501.
-fn gcd_alt_series() -> Value {
-    json!({
-        "api_url": "https://www.comics.org/api/series/9999/?format=json",
-        "name": "Fantastic Four",
-        "year_began": 1998,
-        "active_issues": [
-            "https://www.comics.org/api/issue/7001/?format=json",
-            "https://www.comics.org/api/issue/7002/?format=json"
-        ],
-        "issue_descriptors": ["500", "501"],
-        "publishing_format": "ongoing series",
-        "publisher": "https://www.comics.org/api/publisher/78/?format=json"
-    })
-}
-
-fn gcd_issue_row(number: &str, id: u32) -> Value {
-    json!({
-        "api_url": format!("https://www.comics.org/api/issue/{id}/?format=json"),
-        "series_name": "Fantastic Four (1998 series)",
-        "descriptor": number,
-        "publication_date": "June 2003",
-        "variant_of": null,
-        "series": "https://www.comics.org/api/series/9999/?format=json"
-    })
-}
-
-/// GCD routes for the FF split: the main series (recorded fixture, #1–416)
-/// and the #500/#501 broad searches resolving to the alternate series.
+/// GCD's view of the split: the main series runs #1–416 and the
+/// legacy-numbered #500–501 are filed under a separate 1998 series.
 async fn mount_gcd_split(mock: &MockServer) {
-    gcd_route(mock, "/api/series/1482/", gcd_fixture("series_1482"), None).await;
-    gcd_route(
-        mock,
-        "/api/publisher/78/",
-        gcd_fixture("publisher_78"),
-        None,
-    )
-    .await;
-    gcd_route(mock, "/api/series/9999/", gcd_alt_series(), None).await;
-    gcd_route(
-        mock,
-        "/api/series/name/Fantastic%20Four/issue/500/",
-        paged(json!([gcd_issue_row("500", 7001)])),
-        None,
-    )
-    .await;
-    gcd_route(
-        mock,
-        "/api/series/name/Fantastic%20Four/issue/501/",
-        paged(json!([gcd_issue_row("501", 7002)])),
-        None,
-    )
-    .await;
+    let main: Vec<(String, String)> = (1..=416)
+        .map(|n: u32| {
+            let m = 10 + n;
+            (
+                n.to_string(),
+                format!("{}-{:02}-00", 1961 + m / 12, m % 12 + 1),
+            )
+        })
+        .collect();
+    let alt =
+        [("500", "2003-09-00"), ("501", "2003-10-00")].map(|(n, d)| (n.to_owned(), d.to_owned()));
+    FakeGcd::new()
+        .with_series(1482, "Fantastic Four", 1961, &main, 10_000)
+        .with_series(9999, "Fantastic Four", 1998, &alt, 7001)
+        .mount(mock)
+        .await;
+}
+
+/// GCD series searches limited to the local start year: the one the
+/// detector resolves a series with.
+async fn resolving_searches(mock: &MockServer) -> usize {
+    v2_requests(mock)
+        .await
+        .iter()
+        .filter(|r| r.starts_with("series/?search=") && r.contains("year_began=1961"))
+        .count()
 }
 
 /// Library + "Fantastic Four" (`year`) with issues 1, 2, 3, 416, 500, 501,
@@ -245,21 +200,6 @@ async fn ranges(app: &TestApp, series_id: Uuid) -> Vec<entity::series_provider_r
 async fn comicvine_only_series_resolves_gcd_by_search_and_maps_split() {
     let gcd = MockServer::start().await;
     mount_gcd_split(&gcd).await;
-    // The series search must run exactly once across both clicks.
-    gcd_route(
-        &gcd,
-        "/api/series/name/Fantastic%20Four/year/1961/",
-        gcd_fixture("series_search_ff_1961"),
-        Some(1),
-    )
-    .await;
-    gcd_route(
-        &gcd,
-        "/api/series/name/Fantastic%20Four/",
-        empty_page(),
-        None,
-    )
-    .await;
 
     let app = TestApp::spawn_with_gcd("gcd-user", "gcd-pass", true, Some(gcd.uri())).await;
     let (series_id, slug, _tmp) = seed_ff(&app, 1961).await;
@@ -303,6 +243,8 @@ async fn comicvine_only_series_resolves_gcd_by_search_and_maps_split() {
     assert_eq!(g["gap_details"][0]["status"], "already_mapped");
     assert_eq!(g["gap_details"][0]["provider_series_id"], "9999");
     assert_eq!(ranges(&app, series_id).await.len(), 1);
+    // The series search ran once across both clicks.
+    assert_eq!(resolving_searches(&gcd).await, 1);
 }
 
 /// A local year one off GCD's start year: the search hit is only
@@ -312,20 +254,6 @@ async fn comicvine_only_series_resolves_gcd_by_search_and_maps_split() {
 async fn medium_confidence_candidate_is_surfaced_not_written() {
     let gcd = MockServer::start().await;
     mount_gcd_split(&gcd).await;
-    gcd_route(
-        &gcd,
-        "/api/series/name/Fantastic%20Four/year/1962/",
-        gcd_fixture("series_search_ff_1961"),
-        None,
-    )
-    .await;
-    gcd_route(
-        &gcd,
-        "/api/series/name/Fantastic%20Four/",
-        empty_page(),
-        None,
-    )
-    .await;
 
     let app = TestApp::spawn_with_gcd("gcd-user", "gcd-pass", true, Some(gcd.uri())).await;
     let (series_id, slug, _tmp) = seed_ff(&app, 1962).await;
@@ -352,14 +280,6 @@ async fn metron_bridge_resolves_both_and_reports_disagreement() {
     let metron = MockServer::start().await;
     let gcd = MockServer::start().await;
     mount_gcd_split(&gcd).await;
-    // No GCD series search may run: the bridge supplies the id.
-    gcd_route(
-        &gcd,
-        "/api/series/name/Fantastic%20Four/year/1961/",
-        gcd_fixture("series_search_ff_1961"),
-        Some(0),
-    )
-    .await;
 
     Mock::given(method("GET"))
         .and(path("/api/series/"))
@@ -417,6 +337,7 @@ async fn metron_bridge_resolves_both_and_reports_disagreement() {
     assert_eq!(g["provider_series_id"], "1482");
     assert_eq!(g["gaps"], json!(["500..501"]));
     assert_eq!(g["created"][0]["provider_series_id"], "9999");
+    assert_eq!(resolving_searches(&gcd).await, 0, "the bridge named the id");
 
     assert_eq!(body["agreement"]["agree"], false);
     let summary = body["agreement"]["summary"].as_str().unwrap();
@@ -465,20 +386,6 @@ async fn provider_errors_are_reported_per_source() {
         .await;
     // GCD search works and finds the series normally.
     mount_gcd_split(&gcd).await;
-    gcd_route(
-        &gcd,
-        "/api/series/name/Fantastic%20Four/year/1961/",
-        gcd_fixture("series_search_ff_1961"),
-        None,
-    )
-    .await;
-    gcd_route(
-        &gcd,
-        "/api/series/name/Fantastic%20Four/",
-        empty_page(),
-        None,
-    )
-    .await;
 
     let app = TestApp::spawn_with_metron_and_gcd(metron.uri(), gcd.uri()).await;
     let (series_id, slug, _tmp) = seed_ff(&app, 1961).await;

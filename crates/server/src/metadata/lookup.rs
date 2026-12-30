@@ -221,6 +221,7 @@ pub fn parse_provider_url(raw: &str) -> Result<ProviderRef, LookupError> {
             // `/api/series/<id>/` and `/series/<id>/` both carry the
             // id right after the entity segment.
             let rest: &[&str] = match segments.first() {
+                Some(&"api") if segments.get(1) == Some(&"v2") => &segments[2..],
                 Some(&"api") => &segments[1..],
                 _ => &segments[..],
             };
@@ -244,12 +245,13 @@ pub fn parse_provider_url(raw: &str) -> Result<ProviderRef, LookupError> {
         }
         "comics.org" | "www.comics.org" => {
             let rest: &[&str] = match segments.first() {
+                Some(&"api") if segments.get(1) == Some(&"v2") => &segments[2..],
                 Some(&"api") => &segments[1..],
                 _ => &segments[..],
             };
             let entity = match rest.first() {
                 Some(&"series") => LookupEntity::Series,
-                Some(&"issue") => LookupEntity::Issue,
+                Some(&"issue" | &"issues") => LookupEntity::Issue,
                 _ => return Err(LookupError::NoIdInPath(Source::Gcd)),
             };
             match rest.get(1) {
@@ -464,6 +466,10 @@ mod tests {
         );
         assert_eq!(
             parse_provider_url("https://www.comics.org/api/issue/16556/?format=json").unwrap(),
+            gcd(LookupEntity::Issue, "16556")
+        );
+        assert_eq!(
+            parse_provider_url("https://www.comics.org/api/v2/issues/16556/").unwrap(),
             gcd(LookupEntity::Issue, "16556")
         );
     }

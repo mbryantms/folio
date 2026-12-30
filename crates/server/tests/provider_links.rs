@@ -571,6 +571,7 @@ fn metron_series(
                     name,
                     year,
                     url: None,
+                    kind: None,
                 }
             })
             .collect(),
@@ -1356,7 +1357,7 @@ async fn cache_rows_from_the_previous_schema_version_are_misses() {
     assert_eq!(hit.related_series.len(), 1);
     assert_eq!(hit.related_series[0].id, "902");
     assert_eq!(hit.related_series[0].year, Some(2018));
-    assert_eq!(cache::CACHE_SCHEMA_VERSION, 2);
+    assert_eq!(cache::CACHE_SCHEMA_VERSION, 3);
 
     // A payload stamped by the pre-WP-7.8 mapping is re-fetched, not
     // trusted (its `associated` was always empty).
