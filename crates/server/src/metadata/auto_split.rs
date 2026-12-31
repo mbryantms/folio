@@ -588,6 +588,7 @@ async fn resolve_alternate_series(
         issue_number: representative.canonical.clone(),
         cover_year: representative.year,
         limit: 25,
+        barcodes: Vec::new(),
     };
     let candidates = provider.search_issue(&query).await?;
     // Only candidates for the representative's number (or with no number

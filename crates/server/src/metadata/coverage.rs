@@ -26,8 +26,7 @@
 //! 2. **Issue lists** with cover dates for every candidate
 //!    ([`provider_issues`], cached 24 h): ComicVine pages
 //!    `/issues/?filter=volume:`, Metron pages `/api/issue/?series_id=`,
-//!    GCD reads its issue index plus the overview pages that hold the
-//!    local numbers.
+//!    GCD pages `/api/v2/issues/?series=`.
 //! 3. **Assignment** ([`compute_cover`]): a local issue is eligible for a
 //!    candidate that lists its canonical number *and* whose cover date
 //!    agrees ([`date_match`]: ±[`DATE_TOLERANCE_MONTHS`] months, or the
@@ -129,7 +128,7 @@ const MAX_QUOTA_WAIT_SECS: u64 = 65;
 /// Request budget per provider per analysis — a hard bound on listing
 /// pages + searches. ComicVine: 40 of its 200/h; Metron: 30 of 20/min +
 /// 5,000/day (the analysis waits out the minute bucket once); GCD: 30 of
-/// its 100/h.
+/// its 200/h.
 pub fn request_budget(source: Source) -> u32 {
     match source {
         Source::ComicVine => 40,
@@ -139,10 +138,10 @@ pub fn request_budget(source: Source) -> u32 {
     }
 }
 
-/// Requests a series search costs at most (GCD walks up to two pages).
+/// Requests a series search costs at most (GCD may widen it twice).
 fn search_cost(source: Source) -> u32 {
     match source {
-        Source::Gcd => crate::metadata::gcd::SEARCH_PAGE_CAP,
+        Source::Gcd => crate::metadata::gcd::SEARCH_REQUEST_CAP,
         _ => 1,
     }
 }
@@ -150,7 +149,7 @@ fn search_cost(source: Source) -> u32 {
 // ───────── issue lists (public, reusable) ─────────
 
 fn issue_list_key(source: Source, id: &str) -> String {
-    format!("metadata:issue_list:v2:{}:{id}", source.as_str())
+    format!("metadata:issue_list:v3:{}:{id}", source.as_str())
 }
 
 async fn cache_get_list(
@@ -191,27 +190,6 @@ pub async fn cached_provider_issues(
         .filter(|l| l.complete)
 }
 
-/// Is a cached list good enough for `opts`? Complete lists always are;
-/// a GCD list (dated per overview page) only when every hinted number it
-/// lists already carries a date.
-fn cached_list_serves(list: &ProviderSeriesIssues, opts: &IssueListOpts) -> bool {
-    if !list.complete {
-        return false;
-    }
-    if list.dates_complete || opts.date_hint.is_empty() {
-        return true;
-    }
-    let hint: HashSet<String> = opts
-        .date_hint
-        .iter()
-        .map(|n| canonical_issue_number(n))
-        .collect();
-    list.issues
-        .iter()
-        .filter(|i| hint.contains(&i.number))
-        .all(|i| i.cover_date.is_some())
-}
-
 /// A provider series' issue list (issue id, canonical number, cover date
 /// per distinct number), cache-then-fetch. The public entry point for any
 /// module that needs to map a local issue onto a provider issue without
@@ -243,35 +221,13 @@ pub async fn provider_issues_with(
     opts: &IssueListOpts,
 ) -> Result<ProviderSeriesIssues, ProviderError> {
     let source = provider.id();
-    let cached = cache_get_list(redis, source, provider_series_id).await;
-    if let Some(list) = &cached
-        && cached_list_serves(list, opts)
-    {
-        let mut hit = list.clone();
+    if let Some(mut hit) = cached_provider_issues(redis, source, provider_series_id).await {
         hit.requests = 0;
         return Ok(hit);
     }
-    let mut fresh = provider
+    let fresh = provider
         .list_series_issues(provider_series_id, opts)
         .await?;
-    // Keep dates an earlier (GCD) call already found for other pages.
-    if let Some(old) = cached {
-        let old_dates: HashMap<&str, (NaiveDate, bool)> = old
-            .issues
-            .iter()
-            .filter_map(|i| i.cover_date.map(|d| (i.number.as_str(), (d, i.year_only))))
-            .collect();
-        for i in &mut fresh.issues {
-            if i.cover_date.is_none()
-                && let Some(&(d, year_only)) = old_dates.get(i.number.as_str())
-            {
-                i.cover_date = Some(d);
-                i.year_only = year_only;
-            }
-        }
-        fresh.dates_complete =
-            !fresh.issues.is_empty() && fresh.issues.iter().all(|i| i.cover_date.is_some());
-    }
     // A partial (page-capped) listing is not cached — a later caller with
     // a bigger budget must see the whole series.
     if fresh.complete {
@@ -585,16 +541,9 @@ pub async fn series_hint(
     if !provider.lists_series_issues() {
         return skip(HintSkipReason::NotListable);
     }
-    let hint: Vec<String> = local.iter().map(|l| l.canonical.clone()).collect();
-    let mut opts = IssueListOpts {
-        date_hint: hint,
-        max_pages: 0,
-    };
+    let mut opts = IssueListOpts::default();
     // A cached list is free, whatever the budget.
-    if let Some(list) = cache_get_list(redis, source, external_id).await
-        && cached_list_serves(&list, &opts)
-    {
-        let mut list = list;
+    if let Some(mut list) = cached_provider_issues(redis, source, external_id).await {
         list.requests = 0;
         return hint_from_list(source, external_id, local, &list);
     }
@@ -2511,6 +2460,7 @@ pub async fn analyze_provider<C: ConnectionTrait>(
                 issue_number: li.canonical.clone(),
                 cover_year: li.year,
                 limit: 25,
+                barcodes: Vec::new(),
             };
             let res = match with_quota_wait(&budget, || provider.search_issue(&q)).await {
                 Ok(r) => r,
@@ -2630,7 +2580,6 @@ async fn list_candidates<C: ConnectionTrait>(
     out: &mut ProviderAnalysis,
 ) {
     let source = provider.id();
-    let hint: Vec<String> = facts.local.iter().map(|l| l.canonical.clone()).collect();
     let local_numbers: HashSet<&str> = facts.local.iter().map(|l| l.key.as_str()).collect();
     let span = facts.numeric_span();
     for mut cand in pending {
@@ -2641,7 +2590,6 @@ async fn list_candidates<C: ConnectionTrait>(
         }
         // A cache hit is free, so try even with the budget spent.
         let opts = IssueListOpts {
-            date_hint: hint.clone(),
             max_pages: budget.left().max(1),
         };
         let res = match with_quota_wait(budget, || {
@@ -4235,7 +4183,6 @@ mod tests {
             })
             .collect(),
             complete: true,
-            dates_complete: false,
             requests: 2,
         };
         let h = hint_from_list(Source::Metron, "1711", &local, &list);

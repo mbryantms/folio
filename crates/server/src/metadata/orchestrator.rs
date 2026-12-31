@@ -871,6 +871,7 @@ enum YearGate {
 #[allow(clippy::too_many_arguments)]
 async fn score_series_candidates(
     db: &DatabaseConnection,
+    provider: &dyn MetadataProvider,
     http: &reqwest::Client,
     hasher: Option<&CoverHasher>,
     facts: &SeriesQueryFacts,
@@ -885,7 +886,7 @@ async fn score_series_candidates(
         YearGate::Hard(y) => (y, true),
         YearGate::PhashAware(y) => (y, false),
     };
-    let candidates = if hard {
+    let mut candidates = if hard {
         pre_filter_series(candidates, facts, pre_filter)
     } else {
         pre_filter_series_with_gate(candidates, year, pre_filter, false)
@@ -893,6 +894,7 @@ async fn score_series_candidates(
     if candidates.is_empty() {
         return Vec::new();
     }
+    provider.fill_series_covers(&mut candidates).await;
     // M5: build the [primary, alternates...] URL slice per candidate so
     // the matcher can pick the min Hamming across variants. When
     // local_phash is None we skip the network entirely.
@@ -1138,6 +1140,7 @@ pub async fn run_series_search_with(
                 let raw = candidates;
                 let mut produced = score_series_candidates(
                     db,
+                    p.as_ref(),
                     &http,
                     opts.cover_hasher.as_ref(),
                     facts,
@@ -1167,6 +1170,7 @@ pub async fn run_series_search_with(
                 {
                     produced = score_series_candidates(
                         db,
+                        p.as_ref(),
                         &http,
                         opts.cover_hasher.as_ref(),
                         facts,
@@ -1371,6 +1375,7 @@ pub async fn run_issue_search_with(
         series_year: facts.series_year,
         issue_number: query_issue_number.clone(),
         cover_year: facts.issue_year,
+        barcodes: facts.barcodes.clone(),
         limit: SEARCH_LIMIT_PER_PROVIDER,
     };
 
@@ -2017,6 +2022,7 @@ mod tests {
             format: None,
             special_type: special.map(str::to_owned),
             archive_series_name: own.map(str::to_owned),
+            barcodes: Vec::new(),
         }
     }
 
@@ -2357,6 +2363,7 @@ mod tests {
             format: None,
             special_type: None,
             archive_series_name: None,
+            barcodes: Vec::new(),
         };
         let candidates = vec![
             IssueCandidate {

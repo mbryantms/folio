@@ -134,12 +134,19 @@ export function factRows(
         label: "Story arcs credited",
         value: `${facts.story_arc_credits.toLocaleString()} on record`,
       });
+    if (facts.awards?.length)
+      rows.push({ label: "Awards", value: facts.awards.join(", ") });
     return rows;
   }
   if (facts.real_name)
     rows.push({ label: "Real name", value: facts.real_name });
   if (facts.creators?.length)
     rows.push({ label: "Created by", value: facts.creators.join(", ") });
+  if (facts.first_published)
+    rows.push({
+      label: "First published",
+      value: String(facts.first_published),
+    });
   if (facts.first_appearance)
     rows.push({
       label: "First appearance",

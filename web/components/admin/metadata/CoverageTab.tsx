@@ -206,7 +206,7 @@ function fillHint(source: string): string {
     case "metron":
       return "Analyze coverage on each series (the series id and any ranges); issue ids come from the per-issue fetch.";
     default:
-      return "Same as Metron. GCD is cover-less, so issue matches need the series id first.";
+      return "Same as Metron. Matching an issue by barcode or cover also finds the series id.";
   }
 }
 

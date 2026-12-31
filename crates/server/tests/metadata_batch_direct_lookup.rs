@@ -834,6 +834,7 @@ async fn cover_hash_confirms_or_rejects_a_direct_lookup() {
         issue_number: "1".into(),
         issue_year: Some(1998),
         format: None,
+        barcodes: Vec::new(),
     };
     let targets = vec![EffectiveTarget {
         source: Source::Metron,

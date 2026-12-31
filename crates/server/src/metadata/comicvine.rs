@@ -1060,7 +1060,6 @@ impl MetadataProvider for ComicVineClient {
         };
         let mut out = ProviderSeriesIssues {
             complete: true,
-            dates_complete: true,
             ..Default::default()
         };
         let mut seen: HashSet<String> = HashSet::new();

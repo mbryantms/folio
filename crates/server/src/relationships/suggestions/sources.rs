@@ -1739,11 +1739,21 @@ pub async fn provider_associated<C: ConnectionTrait>(
         // The local rows say nothing (types not applied, no name marker):
         // fall back to the kind recorded at apply time from the provider's
         // own series types.
-        if kind == RelationshipKind::SeeAlso && row.kind != RelationshipKind::SeeAlso {
+        // A kind the provider states itself always stands.
+        let field = row
+            .evidence
+            .get("field")
+            .and_then(|v| v.as_str())
+            .unwrap_or("associated")
+            .to_owned();
+        let stated = field == external::STATED_FIELD;
+        if stated || (kind == RelationshipKind::SeeAlso && row.kind != RelationshipKind::SeeAlso) {
             kind = row.kind;
-            confidence = row
-                .confidence
-                .unwrap_or(external::ASSOCIATED_TYPED_ONE_SIDE);
+            confidence = row.confidence.unwrap_or(if stated {
+                external::PROVIDER_STATED
+            } else {
+                external::ASSOCIATED_TYPED_ONE_SIDE
+            });
         }
         let provider = provider_label(&row.source).to_owned();
         let ids: Vec<serde_json::Value> = row
@@ -1769,15 +1779,27 @@ pub async fn provider_associated<C: ConnectionTrait>(
             kind,
             confidence,
             source: EvidenceSource::ProviderAssociated,
-            reason: format!(
-                "{provider} lists {} and {} as associated series{how}",
-                label(&a.name, a.year),
-                label(&b.name, b.year)
-            ),
+            reason: match kind {
+                RelationshipKind::Continues if stated => format!(
+                    "{provider} records that {} continues the numbering of {}",
+                    label(&a.name, a.year),
+                    label(&b.name, b.year)
+                ),
+                RelationshipKind::ContinuedBy if stated => format!(
+                    "{provider} records that {} continues the numbering of {}",
+                    label(&b.name, b.year),
+                    label(&a.name, a.year)
+                ),
+                _ => format!(
+                    "{provider} lists {} and {} as associated series{how}",
+                    label(&a.name, a.year),
+                    label(&b.name, b.year)
+                ),
+            },
             evidence: json!({
                 "source": "provider_associated",
                 "provider": row.source,
-                "field": "associated",
+                "field": field,
                 "ids": ids,
                 "provider_series_id": row.provider_series_id,
                 "provider_series_name": row.provider_series_name,

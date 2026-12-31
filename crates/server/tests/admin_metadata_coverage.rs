@@ -202,7 +202,7 @@ async fn coverage_snapshot_counts_ids_tiers_and_gaps() {
     assert_eq!(cost["via_lists_requests"], 4);
     assert_eq!(cost["via_detail_requests"], 1);
     assert_eq!(cost["list_page_size"], 100);
-    assert_eq!(by_source(&body["fill_cost"], "gcd")["list_page_size"], 50);
+    assert_eq!(by_source(&body["fill_cost"], "gcd")["list_page_size"], 200);
     assert_eq!(
         by_source(&body["fill_cost"], "comicvine")["daily_budget"],
         4800

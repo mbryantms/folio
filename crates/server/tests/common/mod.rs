@@ -10,6 +10,7 @@
 // the fields.
 #![allow(dead_code, unreachable_pub)]
 
+pub mod gcd;
 pub mod seed;
 
 use axum::Router;

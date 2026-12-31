@@ -13,24 +13,18 @@
 //!   them onto the 1961 volume (1482), whose own #42–70 are from 1965–67.
 //!
 //! Fixtures (`tests/fixtures/fantastic_four/`) are **recorded real
-//! responses** (Oct 2026) unless noted:
+//! responses** (ComicVine / Metron: Oct 2026; GCD API v2: 2026-12-30)
+//! unless noted:
 //! - `cv_issues_6211_p{1,2}`, `cv_volumes_search_ff` (descriptions /
 //!   images stripped), `metron_issues_1711_p{1,2}`, `metron_issues_1713_p1`,
-//!   `metron_series_search_ff`, `gcd_overview_11218_p{1,2}`,
-//!   `gcd_overview_62349_p1`, `gcd_issue_search_ff_600_2012`;
-//! - `gcd_series_11218` / `gcd_series_62349`: series payloads rebuilt from
-//!   the recorded issue index (ids + descriptors, verbatim) and summary;
-//! - `local_issues.psv`: the owner's 173 rows (`number|year|month|title`);
-//! - GCD 1482 reuses `tests/fixtures/gcd/` (search row, detail, overview
-//!   page 1).
+//!   `metron_series_search_ff`;
+//! - `gcd_series_{11218,62349}` and `gcd_issues_{1482,11218,62349}`: every
+//!   base issue of the three volumes, trimmed to the fields the listing
+//!   reads. 1482's record is `tests/fixtures/gcd/series_1482.json`;
+//! - `local_issues.psv`: the owner's 173 rows (`number|year|month|title`).
 //!
-//! Not recorded (kept within the approved request budget): GCD 11218
-//! overview pages 3–4 (#509–588), so GCD matches those by number only;
-//! other ComicVine / Metron search hits' issue lists (404 here, so those
-//! candidates are skipped); GCD's series-name search (served as
-//! [1482, 11218], i.e. 62349 is *not* on the first page, which the real
-//! name-sorted search makes likely) and the `#0.5` issue search (served
-//! empty — GCD has no #½ in either volume).
+//! Not recorded: other ComicVine / Metron search hits' issue lists (404
+//! here, so those candidates are skipped).
 
 mod common;
 
@@ -39,6 +33,7 @@ use axum::{
     http::{Method, Request, StatusCode, header},
 };
 use common::TestApp;
+use common::gcd::FakeGcd;
 use common::seed::{IssueSeed, SeriesSeed, seed_library};
 use sea_orm::{ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, Set};
 use serde_json::{Value, json};
@@ -48,7 +43,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
-    matchers::{method, path, path_regex, query_param, query_param_is_missing},
+    matchers::{method, path, query_param},
 };
 
 const FIX: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/fantastic_four");
@@ -62,10 +57,6 @@ fn fixture(dir: &str, name: &str) -> Value {
 
 fn ok(body: Value) -> ResponseTemplate {
     ResponseTemplate::new(200).set_body_json(body)
-}
-
-fn empty_page() -> Value {
-    json!({"count": 0, "next": null, "previous": null, "results": []})
 }
 
 // ───────── providers ─────────
@@ -113,64 +104,16 @@ async fn mount_metron(metron: &MockServer) {
 }
 
 async fn mount_gcd(gcd: &MockServer) {
-    let s1482 = fixture(GCD_FIX, "series_search_ff_1961.json")["results"][0].clone();
-    let s11218 = fixture(FIX, "gcd_series_11218.json");
-    Mock::given(method("GET"))
-        .and(path("/api/series/name/Fantastic%20Four/"))
-        .respond_with(ok(json!({
-            "count": 2, "next": null, "previous": null,
-            "results": [s1482, s11218],
-        })))
-        .mount(gcd)
-        .await;
-    for (sid, body) in [
-        ("1482", fixture(GCD_FIX, "series_1482.json")),
-        ("11218", s11218.clone()),
-        ("62349", fixture(FIX, "gcd_series_62349.json")),
+    let mut fake = FakeGcd::new();
+    for (id, dir, file) in [
+        ("1482", GCD_FIX, "series_1482.json"),
+        ("11218", FIX, "gcd_series_11218.json"),
+        ("62349", FIX, "gcd_series_62349.json"),
     ] {
-        Mock::given(method("GET"))
-            .and(path(format!("/api/series/{sid}/")))
-            .respond_with(ok(body))
-            .mount(gcd)
-            .await;
+        let rows = fixture(FIX, &format!("gcd_issues_{id}.json"));
+        fake = fake.with_rows(fixture(dir, file), rows.as_array().unwrap().clone());
     }
-    Mock::given(method("GET"))
-        .and(path("/api/publisher/78/"))
-        .respond_with(ok(fixture(GCD_FIX, "publisher_78.json")))
-        .mount(gcd)
-        .await;
-    for (sid, file, dir) in [
-        ("1482", "series_1482_overview_p1.json", GCD_FIX),
-        ("11218", "gcd_overview_11218_p1.json", FIX),
-        ("62349", "gcd_overview_62349_p1.json", FIX),
-    ] {
-        Mock::given(method("GET"))
-            .and(path(format!("/api/series/{sid}/overview/")))
-            .and(query_param_is_missing("page"))
-            .respond_with(ok(fixture(dir, file)))
-            .mount(gcd)
-            .await;
-    }
-    Mock::given(method("GET"))
-        .and(path("/api/series/11218/overview/"))
-        .and(query_param("page", "2"))
-        .respond_with(ok(fixture(FIX, "gcd_overview_11218_p2.json")))
-        .mount(gcd)
-        .await;
-    Mock::given(method("GET"))
-        .and(path(
-            "/api/series/name/Fantastic%20Four/issue/600/year/2012/",
-        ))
-        .respond_with(ok(fixture(FIX, "gcd_issue_search_ff_600_2012.json")))
-        .mount(gcd)
-        .await;
-    Mock::given(method("GET"))
-        .and(path_regex(
-            r"^/api/series/name/Fantastic%20Four/issue/0\.5/",
-        ))
-        .respond_with(ok(empty_page()))
-        .mount(gcd)
-        .await;
+    fake.mount(gcd).await;
 }
 
 async fn ff_app() -> (TestApp, MockServer, MockServer, MockServer) {
@@ -530,8 +473,8 @@ async fn fantastic_four_owner_state_covers_every_provider() {
         ),
         (Some("42"), Some("70"))
     );
-    // GCD pages 3–4 of 11218 weren't recorded: #509–588 match by number.
-    assert_eq!(g["confidence"], "medium", "{g}");
+    // Only #½ is missing, and every match is confirmed by its date.
+    assert_eq!(g["confidence"], "high", "{g}");
     assert!(g["requests"].as_u64().unwrap() <= g["request_budget"].as_u64().unwrap());
 
     // No provider assigns anything to a 1961 volume.
@@ -585,7 +528,7 @@ async fn fantastic_four_owner_state_covers_every_provider() {
 }
 
 /// No links, no ranges: every provider finds its series by search alone
-/// (GCD's #600–611 series through a gap issue search).
+/// (GCD's #600–611 series included: one search lists them all).
 #[tokio::test]
 async fn fantastic_four_cold_start() {
     let (app, _cv, _metron, _gcd) = ff_app().await;
@@ -624,7 +567,7 @@ async fn fantastic_four_cold_start() {
         .iter()
         .find(|x| x["provider_series_id"] == "62349")
         .unwrap();
-    assert_eq!(found["origin"], "issue_search", "{found}");
+    assert_eq!(found["origin"], "search", "{found}");
 }
 
 /// #983's detector ("Detect from providers") with the parse fix: GCD

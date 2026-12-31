@@ -10,6 +10,7 @@
 //! Only successful decodes are cached; a failed fetch or decode writes
 //! nothing so a CDN blip doesn't pin a `None` for a month.
 
+use crate::metadata::cover_block::stable_url;
 use chrono::{DateTime, Duration, Utc};
 use entity::metadata_cover_hash;
 use sea_orm::sea_query::OnConflict;
@@ -34,7 +35,7 @@ pub async fn get<C: ConnectionTrait>(
     db: &C,
     url: &str,
 ) -> Result<Option<CoverHashes>, sea_orm::DbErr> {
-    let Some(row) = metadata_cover_hash::Entity::find_by_id(url.to_owned())
+    let Some(row) = metadata_cover_hash::Entity::find_by_id(stable_url(url).into_owned())
         .one(db)
         .await?
     else {
@@ -58,7 +59,7 @@ pub async fn put<C: ConnectionTrait>(
     hashes: CoverHashes,
 ) -> Result<(), sea_orm::DbErr> {
     let am = metadata_cover_hash::ActiveModel {
-        url: Set(url.to_owned()),
+        url: Set(stable_url(url).into_owned()),
         phash: Set(hashes.phash),
         dhash: Set(hashes.dhash),
         ahash: Set(hashes.ahash),

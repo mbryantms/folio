@@ -26782,6 +26782,13 @@
         "type": "object",
         "description": "Fact sheet. Fields a kind doesn't carry stay empty.",
         "properties": {
+          "awards": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Awards the creator received, `\"Will Eisner Award (2013)\"`."
+          },
           "birthday": {
             "type": [
               "string",
@@ -26835,6 +26842,14 @@
                 "type": "null"
               }
             ]
+          },
+          "first_published": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Year a character or team was first published."
           },
           "gender": {
             "type": [

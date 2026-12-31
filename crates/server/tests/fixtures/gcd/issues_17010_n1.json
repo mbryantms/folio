@@ -1,0 +1,207 @@
+{
+ "count": 5,
+ "next": null,
+ "previous": null,
+ "results": [
+  {
+   "id": 276819,
+   "series": {
+    "id": 17010,
+    "name": "Invincible"
+   },
+   "number": "1",
+   "volume": "1",
+   "descriptor": "1",
+   "variant_name": "",
+   "title": "",
+   "publication_date": "January 2003",
+   "key_date": "2003-01-22",
+   "on_sale_date": "2003-01-22",
+   "price": "2.95 USD; 4.50 CAD",
+   "page_count": "36.000",
+   "editing_credits": [
+    "Jim Valentino"
+   ],
+   "indicia_publisher": {
+    "id": 17,
+    "name": "Image Comics Inc."
+   },
+   "brand_emblems": [
+    {
+     "id": 187,
+     "name": "Image"
+    }
+   ],
+   "isbn": "",
+   "barcode": "70985310507700111",
+   "rating": "",
+   "indicia_frequency": "",
+   "notes": "On sale date from the Diamond Comic Distributors retailer database.",
+   "variant_of": null,
+   "keywords": [],
+   "created": "2006-03-16T00:00:00Z",
+   "modified": "2026-12-04T22:34:20Z",
+   "cover_url": "https://files1.comics.org/img/gcd/covers_by_id/258/w400/258242.jpg"
+  },
+  {
+   "id": 1891996,
+   "series": {
+    "id": 17010,
+    "name": "Invincible"
+   },
+   "number": "1",
+   "volume": "",
+   "descriptor": "1 [Larry's Wonderful World of Comics Exclusive]",
+   "variant_name": "Larry's Wonderful World of Comics Exclusive",
+   "title": "",
+   "publication_date": "January 2003",
+   "key_date": "2003-01-00",
+   "on_sale_date": "2003-01",
+   "price": "[none]",
+   "page_count": "36.000",
+   "editing_credits": [
+    "Jim Valentino"
+   ],
+   "indicia_publisher": {
+    "id": 17,
+    "name": "Image Comics Inc."
+   },
+   "brand_emblems": [
+    {
+     "id": 187,
+     "name": "Image"
+    }
+   ],
+   "isbn": "",
+   "barcode": "",
+   "rating": "",
+   "indicia_frequency": "",
+   "notes": "",
+   "variant_of": 276819,
+   "keywords": [],
+   "created": "2019-01-08T23:49:51Z",
+   "modified": "2025-05-01T17:47:31Z",
+   "cover_url": "https://files1.comics.org/img/gcd/covers_by_id/1237/w400/1237696.jpg"
+  },
+  {
+   "id": 1891379,
+   "series": {
+    "id": 17010,
+    "name": "Invincible"
+   },
+   "number": "1",
+   "volume": "",
+   "descriptor": "1 [2015 SDCC Exclusive Skybound 5th Anniversary Box Set Color Cover - Cory Walker]",
+   "variant_name": "2015 SDCC Exclusive Skybound 5th Anniversary Box Set Color Cover - Cory Walker",
+   "title": "",
+   "publication_date": "July 2015",
+   "key_date": "2015-07-09",
+   "on_sale_date": "2015-07-09",
+   "price": "[none] (see notes)",
+   "page_count": "36.000",
+   "editing_credits": [
+    "Jim Valentino"
+   ],
+   "indicia_publisher": {
+    "id": 17,
+    "name": "Image Comics Inc."
+   },
+   "brand_emblems": [
+    {
+     "id": 7979,
+     "name": "Skybound Five Years 2010-2015"
+    }
+   ],
+   "isbn": "",
+   "barcode": "",
+   "rating": "",
+   "indicia_frequency": "",
+   "notes": "This full-color cover variant was included in one of 250 Skybound 5th Anniversary box sets sold exclusively at the 2015 San Diego Comic Con International.",
+   "variant_of": 276819,
+   "keywords": [],
+   "created": "2019-01-07T20:35:12Z",
+   "modified": "2025-05-01T17:47:31Z",
+   "cover_url": "https://files1.comics.org/img/gcd/covers_by_id/1642/w400/1642931.jpg"
+  },
+  {
+   "id": 1891323,
+   "series": {
+    "id": 17010,
+    "name": "Invincible"
+   },
+   "number": "1",
+   "volume": "",
+   "descriptor": "1 [2015 SDCC Exclusive Skybound 5th Anniversary Box Set Black and White - Cory Walker]",
+   "variant_name": "2015 SDCC Exclusive Skybound 5th Anniversary Box Set Black and White - Cory Walker",
+   "title": "",
+   "publication_date": "July 2015",
+   "key_date": "2015-07-09",
+   "on_sale_date": "2015-07-09",
+   "price": "[none] (see notes)",
+   "page_count": "36.000",
+   "editing_credits": [
+    "Jim Valentino"
+   ],
+   "indicia_publisher": {
+    "id": 17,
+    "name": "Image Comics Inc."
+   },
+   "brand_emblems": [
+    {
+     "id": 7979,
+     "name": "Skybound Five Years 2010-2015"
+    }
+   ],
+   "isbn": "",
+   "barcode": "",
+   "rating": "",
+   "indicia_frequency": "",
+   "notes": "This black and white variant cover was randomly inserted in some very limited Skybound 5th Anniversary box sets which were sold exclusively at the 2015 San Diego Comic Con International. Exact quantity of copies unknown.",
+   "variant_of": 276819,
+   "keywords": [],
+   "created": "2019-01-07T18:27:42Z",
+   "modified": "2025-05-01T17:47:31Z",
+   "cover_url": "https://files1.comics.org/img/gcd/covers_by_id/1657/w400/1657090.jpg"
+  },
+  {
+   "id": 1891380,
+   "series": {
+    "id": 17010,
+    "name": "Invincible"
+   },
+   "number": "1",
+   "volume": "",
+   "descriptor": "1 [2015 SDCC Exclusive Skybound 5th Anniversary Box Set Blue Line Art - Cory Walker]",
+   "variant_name": "2015 SDCC Exclusive Skybound 5th Anniversary Box Set Blue Line Art - Cory Walker",
+   "title": "",
+   "publication_date": "July 2015",
+   "key_date": "2015-07-09",
+   "on_sale_date": "2015-07-09",
+   "price": "[none] (see notes)",
+   "page_count": "36.000",
+   "editing_credits": [
+    "Jim Valentino"
+   ],
+   "indicia_publisher": {
+    "id": 17,
+    "name": "Image Comics Inc."
+   },
+   "brand_emblems": [
+    {
+     "id": 7979,
+     "name": "Skybound Five Years 2010-2015"
+    }
+   ],
+   "isbn": "",
+   "barcode": "",
+   "rating": "",
+   "indicia_frequency": "",
+   "notes": "This blue line art variant cover was randomly inserted in some very limited Skybound 5th Anniversary box sets which were sold exclusively at the 2015 San Diego Comic Con International. Exact quantity of copies unknown.",
+   "variant_of": 276819,
+   "keywords": [],
+   "created": "2019-01-07T20:35:28Z",
+   "modified": "2025-05-01T17:47:31Z",
+   "cover_url": "https://files1.comics.org/img/gcd/covers_by_id/1654/w400/1654718.jpg"
+  }
+ ]
+}

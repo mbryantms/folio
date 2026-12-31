@@ -277,7 +277,7 @@ function CoverTile({
   // same-origin cover route or an external CDN hotlink (soft-fallback
   // rows); a plain <img> serves both without Next/Image host config.
   // Not-yet-localized rows hotlink the provider CDN, which may refuse
-  // (GCD's CDN challenges every hotlink) — fall back to the tile's
+  // (GCD's CDN has challenged hotlinks) — fall back to the tile's
   // muted frame instead of a broken-image glyph.
   const img = (
     <ProviderCoverImage

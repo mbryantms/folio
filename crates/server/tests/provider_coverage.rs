@@ -11,6 +11,7 @@ use axum::{
     http::{Method, Request, StatusCode, header},
 };
 use common::TestApp;
+use common::gcd::{FakeGcd, v2_requests};
 use common::seed::{IssueSeed, SeriesSeed, seed_library};
 use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
@@ -144,54 +145,12 @@ async fn mount_metron_daredevil(metron: &MockServer) {
     }
 }
 
-fn gcd_series(id: u32, year: i32, issues: &Issues, base: u32) -> Value {
-    json!({
-        "api_url": format!("https://www.comics.org/api/series/{id}/?format=json"),
-        "name": "Daredevil",
-        "year_began": year,
-        "publishing_format": "ongoing series",
-        "active_issues": issues.iter().enumerate()
-            .map(|(i, _)| format!("https://www.comics.org/api/issue/{}/?format=json", base + i as u32))
-            .collect::<Vec<_>>(),
-        "issue_descriptors": issues.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(),
-    })
-}
-
-fn gcd_overview(issues: &Issues, base: u32) -> Value {
-    paged(Value::Array(
-        issues
-            .iter()
-            .enumerate()
-            .map(|(i, (n, d))| {
-                json!({
-                    "issue_id": base + i as u32,
-                    "descriptor": n,
-                    "number": n,
-                    "key_date": d,
-                    "on_sale_date": d,
-                })
-            })
-            .collect(),
-    ))
-}
-
 async fn mount_gcd_daredevil(gcd: &MockServer) {
-    Mock::given(method("GET"))
-        .and(path("/api/series/name/Daredevil/"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(paged(json!([
-            gcd_series(3000, 1964, &dd_1964(), 50_000),
-            gcd_series(4000, 1998, &dd_1998(), 60_000),
-        ]))))
+    FakeGcd::new()
+        .with_series(3000, "Daredevil", 1964, &dd_1964(), 50_000)
+        .with_series(4000, "Daredevil", 1998, &dd_1998(), 60_000)
         .mount(gcd)
         .await;
-    for (sid, issues, base) in [(3000u32, dd_1964(), 50_000u32), (4000, dd_1998(), 60_000)] {
-        Mock::given(method("GET"))
-            .and(path(format!("/api/series/{sid}/overview/")))
-            .respond_with(ResponseTemplate::new(200).set_body_json(gcd_overview(&issues, base)))
-            .expect(1)
-            .mount(gcd)
-            .await;
-    }
 }
 
 // ───────── local library ─────────
@@ -600,7 +559,7 @@ async fn mixed_folder_assigns_by_number_and_cover_date() {
 /// second accept writes nothing new.
 #[tokio::test]
 async fn rerun_is_idempotent_and_uses_the_issue_list_cache() {
-    let (app, cv, _metron, _gcd) = daredevil_app().await;
+    let (app, cv, _metron, gcd) = daredevil_app().await;
     let (series_id, slug, _tmp) = seed_daredevil(&app, &[]).await;
     let cookie = register_admin(&app).await;
 
@@ -636,6 +595,17 @@ async fn rerun_is_idempotent_and_uses_the_issue_list_cache() {
     // Second ComicVine run: one search, both listings from cache.
     assert_eq!(provider(&second, "comicvine")["requests"], 1);
     assert_eq!(cv.received_requests().await.unwrap().len(), 4);
+    // GCD: each series listed once, the search answered from cache.
+    let listings = |reqs: &[String], series: &str| {
+        reqs.iter()
+            .filter(|r| r.contains(&format!("series={series}&variant_of=false")))
+            .count()
+    };
+    let reqs = v2_requests(&gcd).await;
+    assert_eq!(listings(&reqs, "3000"), 1, "{reqs:?}");
+    assert_eq!(listings(&reqs, "4000"), 1, "{reqs:?}");
+    let searches = reqs.iter().filter(|r| r.contains("search=")).count();
+    assert_eq!(searches, 1, "{reqs:?}");
 
     let out = accept(&app, &cookie, &slug, json!({"source": "metron"})).await;
     assert_eq!(out["ranges_created"], json!([]));
@@ -1024,17 +994,8 @@ async fn gcd_bracketed_numbers_cover_unnumbered_issues() {
             .into_iter()
             .map(|(n, d)| (format!("[{n}]"), d)),
     );
-    Mock::given(method("GET"))
-        .and(path("/api/series/name/Daredevil/"))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_json(paged(json!([gcd_series(4000, 1998, &issues, 60_000)]))),
-        )
-        .mount(&gcd)
-        .await;
-    Mock::given(method("GET"))
-        .and(path("/api/series/4000/overview/"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(gcd_overview(&issues, 60_000)))
+    FakeGcd::new()
+        .with_series(4000, "Daredevil", 1998, &issues, 60_000)
         .mount(&gcd)
         .await;
     let app = TestApp::spawn_with_gcd("gcd-user", "gcd-pass", true, Some(gcd.uri())).await;
@@ -1238,45 +1199,21 @@ fn ww3_gcd_id(metron_id: u32) -> u32 {
     23380 + (metron_id - 13155)
 }
 
-/// GCD mocks for the four parts: a series row (index + name) and one
-/// overview page each, plus the base-name search that returns all four.
-/// Mounted before `mount_ww3`, whose GCD catch-all would otherwise win.
+/// The four parts on GCD, each a series of one issue. Mounted before
+/// `mount_ww3`, whose GCD catch-all would otherwise win.
 async fn mount_gcd_ww3(gcd: &MockServer) {
-    let part = |(mid, name, _): &(u32, &str, u32)| {
+    let mut fake = FakeGcd::new();
+    for (mid, name, _) in &WW3_PARTS {
         let gid = ww3_gcd_id(*mid);
-        json!({
-            "api_url": format!("https://www.comics.org/api/series/{gid}/?format=json"),
-            "name": name.trim_end_matches(" (2007)"),
-            "year_began": 2007,
-            "publishing_format": "limited series",
-            "active_issues": [format!("https://www.comics.org/api/issue/{}/?format=json", 70_000 + gid)],
-            "issue_descriptors": ["1"],
-        })
-    };
-    for p in &WW3_PARTS {
-        let gid = ww3_gcd_id(p.0);
-        Mock::given(method("GET"))
-            .and(path(format!("/api/series/{gid}/")))
-            .respond_with(ResponseTemplate::new(200).set_body_json(part(p)))
-            .mount(gcd)
-            .await;
-        Mock::given(method("GET"))
-            .and(path(format!("/api/series/{gid}/overview/")))
-            .respond_with(ResponseTemplate::new(200).set_body_json(gcd_overview(
-                &vec![("1".to_owned(), "2007-06-01".to_owned())],
-                70_000 + gid,
-            )))
-            .mount(gcd)
-            .await;
+        fake = fake.with_series(
+            gid,
+            name.trim_end_matches(" (2007)"),
+            2007,
+            &[("1".to_owned(), "2007-06-01".to_owned())],
+            70_000 + gid,
+        );
     }
-    Mock::given(method("GET"))
-        .and(path_regex("^/api/series/name/"))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_json(paged(Value::Array(WW3_PARTS.iter().map(part).collect()))),
-        )
-        .mount(gcd)
-        .await;
+    fake.mount(gcd).await;
 }
 
 /// Prod regression (52/WW III, 2026-10-14): once Metron was accepted (a
@@ -1909,54 +1846,17 @@ async fn uncovered_run_is_found_by_issue_cross_reference() {
         .await;
 
     // GCD: the name search finds only the 1976 series; 9000 is the Special.
-    let gcd_row = |id: u32, name: &str, year: i32, issues: &Issues, base: u32| {
-        json!({
-            "api_url": format!("https://www.comics.org/api/series/{id}/?format=json"),
-            "name": name,
-            "year_began": year,
-            "publishing_format": "annual",
-            "active_issues": issues.iter().enumerate()
-                .map(|(i, _)| format!("https://www.comics.org/api/issue/{}/?format=json", base + i as u32))
-                .collect::<Vec<_>>(),
-            "issue_descriptors": issues.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>(),
-        })
-    };
-    Mock::given(method("GET"))
-        .and(path_regex("^/api/series/name/"))
-        .respond_with(
-            ResponseTemplate::new(200).set_body_json(paged(json!([gcd_row(
-                2348,
-                "The Incredible Hulk Annual",
-                1976,
-                &annual_1976,
-                92_000
-            )]))),
-        )
-        .mount(&gcd)
-        .await;
-    for (sid, name, year, issues, base) in [
-        (
-            2348u32,
+    FakeGcd::new()
+        .with_series(
+            2348,
             "The Incredible Hulk Annual",
             1976,
             &annual_1976,
-            92_000u32,
-        ),
-        (9000, "The Incredible Hulk Special", 1968, &special, 93_000),
-    ] {
-        Mock::given(method("GET"))
-            .and(path(format!("/api/series/{sid}/")))
-            .respond_with(
-                ResponseTemplate::new(200).set_body_json(gcd_row(sid, name, year, issues, base)),
-            )
-            .mount(&gcd)
-            .await;
-        Mock::given(method("GET"))
-            .and(path(format!("/api/series/{sid}/overview/")))
-            .respond_with(ResponseTemplate::new(200).set_body_json(gcd_overview(issues, base)))
-            .mount(&gcd)
-            .await;
-    }
+            92_000,
+        )
+        .with_series(9000, "The Incredible Hulk Special", 1968, &special, 93_000)
+        .mount(&gcd)
+        .await;
     // Everything else (series cross-reference, gap issue searches) finds
     // nothing.
     for server in [&metron, &gcd] {

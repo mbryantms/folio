@@ -113,6 +113,10 @@ pub struct IssueQuery {
     pub issue_number: String,
     /// Cover year as a soft tie-breaker.
     pub cover_year: Option<i32>,
+    /// Barcodes printed on the local copy (digits only, long enough to
+    /// name one issue). Used by providers that can look one up (GCD).
+    #[serde(default)]
+    pub barcodes: Vec<String>,
     pub limit: u32,
 }
 
@@ -418,6 +422,11 @@ pub struct ProviderSeriesRef {
     pub year: Option<i32>,
     /// Canonical provider page.
     pub url: Option<String>,
+    /// How this record relates to the referenced series, when the provider
+    /// says so (GCD series bonds: `continues` / `continued_by`). `None` for
+    /// an untyped link (Metron `associated`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<entity::series_relationship::RelationshipKind>,
 }
 
 /// A provider series found through a **curated cross-reference** — the
@@ -473,10 +482,6 @@ pub struct ProviderSeriesIssues {
     /// `false` when the listing stopped early (page cap / budget), so a
     /// number missing from `issues` may still exist upstream.
     pub complete: bool,
-    /// `true` when every listed issue had its cover date looked up (the
-    /// listing carries dates). GCD only dates the overview pages it was
-    /// asked for (`IssueListOpts::date_hint`).
-    pub dates_complete: bool,
     /// Network requests this call spent (0 when served from cache).
     #[serde(skip)]
     pub requests: u32,
@@ -485,10 +490,6 @@ pub struct ProviderSeriesIssues {
 /// Options for [`MetadataProvider::list_series_issues`].
 #[derive(Clone, Debug, Default)]
 pub struct IssueListOpts {
-    /// Canonical numbers whose cover dates the caller needs. Providers
-    /// whose listing carries dates ignore it; GCD reads only the overview
-    /// pages holding these numbers.
-    pub date_hint: Vec<String>,
     /// Upper bound on listing pages (0 ⇒ the provider default). A listing
     /// that hits it comes back with `complete = false`.
     pub max_pages: u32,
@@ -552,6 +553,12 @@ pub trait MetadataProvider: Send + Sync + 'static {
     async fn quota(&self) -> ProviderResult<QuotaSnapshot>;
 
     async fn search_series(&self, query: &SeriesQuery) -> ProviderResult<Vec<SeriesCandidate>>;
+
+    /// Fill in cover URLs the search response lacks, best candidates
+    /// first. Called by the match search on the candidates that survived
+    /// the pre-filter; may cost requests, so a provider caps it. The
+    /// default is for providers whose search already carries covers.
+    async fn fill_series_covers(&self, _candidates: &mut [SeriesCandidate]) {}
 
     async fn search_issue(&self, query: &IssueQuery) -> ProviderResult<Vec<IssueCandidate>>;
 

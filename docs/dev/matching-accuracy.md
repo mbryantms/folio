@@ -109,7 +109,7 @@ off the run's same-numbered issue:
 - **The host's twin is held at LOW.** `Score::parent_run_collision`: a
   candidate from the host series with the special's number is a
   different comic; `bucket()` keeps it LOW unless the cover is a strong
-  match (`≤ STRONG_SCORE_THRESH`). This is what stops cover-less GCD
+  match (`≤ STRONG_SCORE_THRESH`). This is what stops a cover-less candidate
   calling the run's #3 HIGH for a Secret Files #3.
 - **ComicVine searches by name through volumes.** With no volume id
   the client finds the volumes named like the query (`/volumes`, up to

@@ -113,7 +113,7 @@ bootstraps.
 by **direct lookup only**: one issue-detail request per provider
 (cached 24 h — an apply of that issue then costs nothing), plus each
 provider series' issue list once a day (ComicVine / Metron: one request
-per 100 issues; GCD: index + one overview page per 50 numbers). An
+per 100 issues; GCD: one per 200). An
 issue the list doesn't have, or whose cover date disagrees, is recorded
 as a miss — it is **never searched**. So one run costs at most
 `cap` detail requests per provider (200 ComicVine of the issue-detail
@@ -318,77 +318,56 @@ and the
 
 ### Grand Comics Database (GCD)
 
-Verified against GCD's published OpenAPI schema (`/api/schema/`), the
-GCD source (`apps/api/` + `settings.py` in
-<https://github.com/GrandComicsDatabase/gcd-django>) and live API
-responses on 2026-10-01:
+Checked against GCD's API v2 source and live responses on 2026-12-30.
 
-- **Auth.** HTTP Basic with a comics.org account. The API is readable
-  anonymously, but anonymous clients get **30 requests/hour**; an
-  account gets **2,000/day**. Folio requires the account so it never
-  runs on the anonymous tier. A wrong password returns 401 even on
-  read-only routes, so the **Test** button checks it.
-- **Limits.** Local pre-flight buckets: 100/hour and 2,000/day, plus a
-  1 request/second floor. GCD sends no budget headers, so the
-  Providers card's budget bar shows the local daily bucket. A 429
-  honours GCD's `Retry-After`.
-- **What a search costs.** A series search usually costs one request.
-  The name-only route runs only when the exact-year route has no
-  exact-name match, and a second results page is read only when the
-  first has no exact match. An issue search for a series that isn't
-  matched to GCD yet costs 1–2 requests, with no issue details fetched.
-  Once a series is matched, issue searches read GCD's series
-  **overview**: one request covers 50 issues and is cached for a day.
-  Matching all 145 issues of Invincible costs about 4 requests (it used
-  to cost about 309). Series and publisher lookups are cached for 7 days.
-- **What an apply costs.** An issue apply costs one request, plus up to
-  3 requests to collect variant covers (only while at least 50 of the
-  hourly 100 requests remain, so variants never starve searches). A
-  series apply costs 1–2 requests, and the follow-up "Detect from
-  providers" split reuses the cached issue list.
+- **Auth.** HTTP Basic with a free comics.org account. Anonymous clients
+  get **30 requests/hour**; an account gets **2,000/day**. Folio requires
+  the account so it never runs on the anonymous tier. The **Test** button
+  checks the password.
+- **Limits.** Local pre-flight buckets: 200/hour and 2,000/day, plus a
+  1 request/second floor. GCD sends no budget headers, so the Providers
+  card's budget bar shows the local daily bucket. A 429 honours GCD's
+  `Retry-After`.
+- **What a search costs.** A series search costs 1–3 requests, plus up to
+  three for the first-issue covers shown on the compare screen. An issue
+  search costs 1–2 once the series is matched, and up to about 5 before
+  that. A file whose barcode is known is looked up by barcode first.
+  Results are cached for a day.
+- **What an apply costs.** An issue apply costs about 5 requests (the
+  issue, up to three of its stories, and one to GCD's older API for notes
+  the new one lacks). Everything past the first is skipped while fewer
+  than 40 requests remain, and filled in by the next refresh. A series
+  apply costs 3.
 - **What you get.** Per-story credits (writer, penciller, inker,
   colorist, letterer, editor, cover artist), characters and teams (with
   first appearances and deaths), genres, keywords as tags, the main
   story's title and synopsis, cover month and on-sale date, page count,
-  price, age rating (GCD's free text is normalised, e.g. "Rated T+" →
-  Teen, while Comics Code approval is left empty), barcode (UPC/EAN) and
-  ISBN, volume, language, imprint (from the brand emblem when it names a
-  distinct line such as Vertigo), series type and format (ongoing vs
-  limited vs TPB/hardcover, which also helps the matcher tell a trade
-  series from the ongoing one), and variant covers with their artist
-  when the variant name gives it. GCD's credit data is free text:
-  uncertain credits (`?`) and production staff are left out on purpose.
-  The full field-by-field audit is in
-  [`metadata-providers.md`](metadata-providers.md#field-audit-openapi-schema--folio).
-- **Unstable schema.** GCD documents its API fields as subject to
-  change. Folio reads them tolerantly, so a renamed or missing field
-  leaves that value empty instead of failing the search. If GCD results
-  suddenly come back sparse, check the Providers card's last error and
-  file an issue with the response.
+  price, age rating, barcode and ISBN, volume, language, imprint, series
+  type and format, variant covers with their artist when the variant name
+  gives it, which issues a book reprints, which series continues which,
+  and GCD ids for creators and characters. Those ids also bring GCD's
+  biography, awards and first-published year to the creator and character
+  pages. Uncertain credits (`?`) and production staff are left out on
+  purpose. The field-by-field audit is in
+  [`metadata-providers.md`](metadata-providers.md#field-audit).
+- **Changing schema.** Folio reads GCD's fields tolerantly, so a renamed
+  or missing field leaves that value empty instead of failing the search.
+  If GCD results suddenly come back sparse, check the Providers card's
+  last error and file an issue with the response.
 - **Series splits.** GCD splits long runs differently from ComicVine
   (e.g. Fantastic Four (1961) ends at #416 on GCD). **Analyze coverage**
   (series page → Details) finds which GCD series hold which of your
   issues and maps each run onto the right one. The series doesn't need a
   GCD match first: see [Analyze coverage](#analyze-coverage) below.
-- **Covers aren't downloadable.** GCD serves every cover from
-  `files1.comics.org`, which sits behind a Cloudflare bot challenge.
-  The challenge refuses server-side downloads and browser hotlinks
-  alike, and GCD's API has no image endpoint. Folio does not try to get
-  around it. What you'll see:
-  - GCD match candidates show a grey placeholder instead of a cover.
-    The same fallback applies to any provider whose image fails to load.
-  - Cover matching treats GCD candidates as cover-less, so ranking uses
-    the text score (name, year, number, publisher, format).
-  - **Apply cover** with a GCD match skips the cover cleanly. The apply
-    records `cover_skipped_reason: "cover_unavailable: files1.comics.org
-    refuses non-browser downloads (bot challenge)"` in its outcome and
-    audit entry, and every other field still applies. To get a cover,
-    apply it from ComicVine or Metron, or keep the archive's own cover.
-  - Folio notices the challenge on the first refused request, then
-    stops contacting the image host for an hour, so there are no
-    retries and one log line per hour (`cover host answered with a bot
-    challenge`). It checks again after that, so covers start working
-    without a restart if GCD ever lifts the challenge.
+- **Covers.** GCD covers show on the compare screen, take part in cover
+  matching and can be applied. GCD's image host has at times refused every
+  server with a Cloudflare bot check, which Folio does not try to get
+  around. While that lasts, GCD candidates show a grey placeholder and
+  rank on text, and **Apply cover** skips the cover
+  (`cover_skipped_reason: "cover_unavailable: …"`) while every other field
+  still applies. Folio retries after an hour. Variant covers missed in the
+  meantime are fetched by **Re-download missing covers** on the metadata
+  dashboard.
 - **License.** GCD data is CC BY-SA 4.0. Folio links every GCD-sourced
   series/issue back to comics.org in the Sources footer.
 
@@ -935,8 +914,8 @@ position in the list.
 - **What it costs.** The top three candidates are checked when the
   search finishes; any other candidate only when you click **Check
   coverage**. Each check reads that provider series' issue list
-  (ComicVine / Metron: one request per 100 issues; GCD: its index plus up
-  to four overview pages), which is then cached for 24 hours — the same
+  (ComicVine / Metron: one request per 100 issues; GCD: one per 200),
+  which is then cached for 24 hours — the same
   cache the coverage check after a match and batch lookups use, so the
   series you pick costs nothing extra later. Per series and provider the
   hints spend at most the coverage budget per hour (ComicVine 40, Metron

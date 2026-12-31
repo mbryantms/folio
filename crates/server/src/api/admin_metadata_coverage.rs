@@ -629,13 +629,13 @@ async fn compute(app: &AppState) -> Result<MetadataCoverageResp, sea_orm::DbErr>
     #[derive(FromQueryResult)]
     struct Pages {
         pages_100: i64,
-        pages_50: i64,
+        pages_200: i64,
     }
     let pg = one::<Pages>(
         db,
         &format!(
             "SELECT COALESCE(sum(ceil(n / 100.0)), 0)::bigint AS pages_100, \
-                    COALESCE(sum(ceil(n / 50.0)), 0)::bigint AS pages_50 \
+                    COALESCE(sum(ceil(n / 200.0)), 0)::bigint AS pages_200 \
                FROM (SELECT count(*) AS n FROM issues i WHERE {ACTIVE} GROUP BY i.series_id) t"
         ),
     )
@@ -654,7 +654,7 @@ async fn compute(app: &AppState) -> Result<MetadataCoverageResp, sea_orm::DbErr>
                     pg.pages_100,
                     i64::from(rate_limit::METRON_DAY.capacity),
                 ),
-                _ => (50, pg.pages_50, i64::from(rate_limit::GCD_DAY.capacity)),
+                _ => (200, pg.pages_200, i64::from(rate_limit::GCD_DAY.capacity)),
             };
             let series_without_id = (totals.series_total - id.series_with_id).max(0);
             let issues_without_id = (totals.issues_total - id.issues_with_id).max(0);

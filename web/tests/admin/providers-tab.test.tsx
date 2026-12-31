@@ -138,7 +138,7 @@ describe("<ProvidersTab> budget bar", () => {
     const html = renderToStaticMarkup(createElement(ProvidersTab));
     expect(html).toContain("Grand Comics Database");
     expect(html).toContain("1,900 of 2,000 left today");
-    expect(html).toContain('href="https://www.comics.org/api/"');
+    expect(html).toContain('href="https://www.comics.org/api/v2/"');
     expect(html).toContain('id="gcd-username"');
     expect(html).toContain("Enable GCD");
   });

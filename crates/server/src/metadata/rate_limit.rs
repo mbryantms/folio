@@ -219,11 +219,11 @@ pub const METRON_DAY: BucketDef = BucketDef {
 
 /// Grand Comics Database hourly pacing bucket. GCD throttles an
 /// authenticated account at 2,000 requests/day (anonymous: 30/hour);
-/// ~100/hour keeps a burst of searches from spending the whole day in
-/// one sitting while still allowing the daily total over a working day.
+/// 200/hour keeps a burst of searches from spending the whole day in one
+/// sitting while still allowing the daily total over a working day.
 pub const GCD_HOUR: BucketDef = BucketDef {
     key: "gcd:hour",
-    capacity: 100,
+    capacity: 200,
     window: Duration::from_secs(3600),
 };
 

@@ -37,6 +37,7 @@ use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
 
 use super::comicvine::{ComicVineClient, CvEntityKind, CvEntityRecord, CvVolumeCredit};
+use super::gcd::{GcdClient, GcdEntityKind, GcdEntityRecord};
 use super::identifier::{Identifier, Source};
 use super::metron::{MetronClient, MetronEntityKind, MetronEntityRecord};
 use super::provider::ProviderError;
@@ -98,6 +99,18 @@ impl ProfileKind {
             Self::StoryArc => Some(MetronEntityKind::StoryArc),
             Self::Person => Some(MetronEntityKind::Creator),
             Self::Location => None,
+        }
+    }
+}
+
+impl ProfileKind {
+    /// GCD has no location records and doesn't link stories to its arcs.
+    fn gcd_kind(self) -> Option<GcdEntityKind> {
+        match self {
+            Self::Person => Some(GcdEntityKind::Creator),
+            Self::Character => Some(GcdEntityKind::Character),
+            Self::Team => Some(GcdEntityKind::Group),
+            Self::Location | Self::StoryArc => None,
         }
     }
 }
@@ -171,6 +184,12 @@ pub struct Facts {
     /// Story arcs the provider credits the creator on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub story_arc_credits: Option<u64>,
+    /// Awards the creator received, `"Will Eisner Award (2013)"`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub awards: Vec<String>,
+    /// Year a character or team was first published.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_published: Option<i32>,
 }
 
 /// What a fetch produced, before it is written.
@@ -190,7 +209,7 @@ pub struct Profile {
 
 /// Are any of the providers the profiles use configured?
 pub fn providers_configured(cfg: &Config) -> bool {
-    comicvine_configured(cfg) || metron_configured(cfg)
+    comicvine_configured(cfg) || metron_configured(cfg) || gcd_configured(cfg)
 }
 
 fn comicvine_configured(cfg: &Config) -> bool {
@@ -223,6 +242,43 @@ fn metron_client(state: &AppState) -> Option<MetronClient> {
         return None;
     }
     MetronClient::from_config(&cfg, state.jobs.redis.clone())
+}
+
+fn gcd_configured(cfg: &Config) -> bool {
+    cfg.gcd_enabled && super::gcd::GcdCredentials::from_config(cfg).is_some()
+}
+
+fn gcd_client(state: &AppState) -> Option<GcdClient> {
+    let cfg = state.cfg();
+    if !gcd_configured(&cfg) {
+        return None;
+    }
+    GcdClient::from_config(&cfg, state.jobs.redis.clone())
+}
+
+/// The GCD record of an entity whose GCD id is known: recorded from an
+/// issue apply, or named by its Metron record. GCD is never searched by
+/// name here — it has many namesakes and nothing to tell them apart.
+async fn lookup_gcd(
+    state: &AppState,
+    kind: ProfileKind,
+    known: &HashMap<String, String>,
+    metron: Option<&MetronEntityRecord>,
+    problems: &mut Vec<String>,
+) -> Option<GcdEntityRecord> {
+    let kind = kind.gcd_kind()?;
+    let client = gcd_client(state)?;
+    let id = known
+        .get("gcd")
+        .cloned()
+        .or_else(|| metron.and_then(|m| m.gcd_id).map(|id| id.to_string()))?;
+    match client.fetch_entity(kind, &id).await {
+        Ok(rec) => Some(rec),
+        Err(e) => {
+            problems.push(format!("GCD: {e}"));
+            None
+        }
+    }
 }
 
 /// Collapse whitespace + case for exact-name matching.
@@ -265,15 +321,20 @@ pub async fn enrich(state: &AppState, kind: ProfileKind, entity_id: Uuid) -> any
     } else {
         lookup_entity(state, kind, &name, &known, &mut profile, &mut problems).await
     };
+    let gcd = lookup_gcd(state, kind, &known, metron.as_ref(), &mut problems).await;
     if let Some(n) = cv.as_ref().and_then(|c| c.issue_appearances) {
         profile
             .provider_counts
             .insert("comicvine".into(), n.max(0) as u64);
     }
 
-    if metron.is_none() && cv.is_none() {
+    if metron.is_none() && cv.is_none() && gcd.is_none() {
         let error = if problems.is_empty() {
-            "No metadata provider is configured".to_owned()
+            if gcd_configured(&state.cfg()) {
+                "No GCD record is linked yet".to_owned()
+            } else {
+                "No metadata provider is configured".to_owned()
+            }
         } else {
             problems.join("; ")
         };
@@ -282,6 +343,9 @@ pub async fn enrich(state: &AppState, kind: ProfileKind, entity_id: Uuid) -> any
     }
 
     merge(&mut profile, kind, metron.as_ref(), cv.as_ref());
+    if let Some(g) = &gcd {
+        merge_gcd(&mut profile, kind, g);
+    }
     write_profile(db, kind, entity_id, &profile, &problems).await?;
     Ok(())
 }
@@ -752,6 +816,46 @@ fn merge(
     teams.extend(cv.map(|c| c.teams.clone()).unwrap_or_default());
     facts.teams = dedupe(teams);
     facts.universes = metron.map(|m| m.universes.clone()).unwrap_or_default();
+}
+
+/// Fold the GCD record in last: it fills what the other two left empty and
+/// adds what only it has (awards, the year first published).
+fn merge_gcd(profile: &mut Profile, kind: ProfileKind, g: &GcdEntityRecord) {
+    profile.sources.push(Source::Gcd);
+    if !profile.identifiers.iter().any(|i| i.source == Source::Gcd) {
+        profile.identifiers.push(Identifier::with_canonical_url(
+            Source::Gcd,
+            g.id.clone(),
+            kind.entity_type(),
+        ));
+    }
+    if profile.summary.is_none() {
+        profile.summary = g.description.clone();
+    }
+    if profile.description.is_none() {
+        profile.description = g.description.clone();
+    }
+    if profile.aliases.is_empty() {
+        profile.aliases = g.aliases.clone();
+    }
+    let facts = &mut profile.facts;
+    facts.first_published = g.first_published;
+    if kind == ProfileKind::Person {
+        facts.born = facts.born.take().or_else(|| g.born.clone());
+        facts.died = facts.died.take().or_else(|| g.died.clone());
+        facts.country = facts.country.take().or_else(|| g.country.clone());
+        facts.awards = g.awards.clone();
+        return;
+    }
+    if facts.teams.is_empty() {
+        facts.teams = g.teams.clone();
+    }
+    if facts.members.is_empty() {
+        facts.members = g.members.clone();
+    }
+    if facts.universes.is_empty() {
+        facts.universes = g.universe.iter().cloned().collect();
+    }
 }
 
 async fn write_failure<C: ConnectionTrait>(

@@ -149,6 +149,7 @@ fn issue_facts(series_name: &str, series_year: Option<i32>, number: &str) -> Iss
         issue_number: number.to_owned(),
         issue_year: None,
         format: None,
+        barcodes: Vec::new(),
     }
 }
 

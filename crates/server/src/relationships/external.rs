@@ -7,7 +7,7 @@
 //! half). Two writers:
 //!
 //! - [`record_provider_links`] — the series apply path stores a provider's
-//!   linked series (Metron `associated`) as `set_by = 'provider'` rows,
+//!   linked series (Metron `associated`, GCD series bonds) as `set_by = 'provider'` rows,
 //!   with a kind refined from the two series types ([`provider_kind`]).
 //!   User rows and dismissed rows are never touched.
 //! - [`create_user_link`] / [`remove_link`] — the admin API.
@@ -53,7 +53,7 @@ use uuid::Uuid;
 pub enum ExternalSetBy {
     /// An admin added it.
     User,
-    /// Provider data (Metron `associated`).
+    /// Provider data (Metron `associated`, GCD series bonds).
     Provider,
 }
 
@@ -141,6 +141,11 @@ pub const ASSOCIATED_TYPED: f32 = 0.72;
 /// … refined, but one side's type is only inferred (no type, name gives
 /// no marker).
 pub const ASSOCIATED_TYPED_ONE_SIDE: f32 = 0.66;
+
+/// A link whose kind the provider records itself.
+pub const PROVIDER_STATED: f32 = 0.9;
+/// `evidence.field` of such a row.
+pub const STATED_FIELD: &str = "series_bond";
 
 /// Coarse class of a series from its provider `series_type` (Metron:
 /// "Trade Paperback", "Annual Series", "Ongoing Series", …), falling back
@@ -271,7 +276,8 @@ pub struct ProviderLinkReport {
 /// `own_id` is the series' own id at that provider (self-links are
 /// skipped); `own_type` its provider series type.
 ///
-/// Each link gets a kind from [`provider_kind`] (B's type comes from the
+/// A link that states its own kind (GCD series bonds: `continues` /
+/// `continued_by`) keeps it. Any other gets one from [`provider_kind`] (B's type comes from the
 /// metadata cache when its detail was ever fetched, else its name).
 /// Rows are upserted on `(from, kind, source, provider_series_id)`; a
 /// conflicting **user** or **dismissed** row is left alone (user > provider;
@@ -306,8 +312,12 @@ pub async fn record_provider_links<C: ConnectionTrait>(
             Some(t) => Some(t),
             None => local_series_type(conn, src.as_str(), pid).await?,
         };
-        let (kind, confidence) =
-            provider_kind(own_type, &series.name, b_type.as_deref(), &link.name);
+        // A kind the provider states (GCD series bonds) beats one inferred
+        // from the two series types.
+        let (kind, confidence) = match link.kind {
+            Some(k) => (k, PROVIDER_STATED),
+            None => provider_kind(own_type, &series.name, b_type.as_deref(), &link.name),
+        };
         keep.insert((kind, pid.to_owned()));
         let name: String = link.name.chars().take(300).collect();
         let url = link
@@ -318,7 +328,7 @@ pub async fn record_provider_links<C: ConnectionTrait>(
         let ids: Vec<&str> = [own_id, Some(pid)].into_iter().flatten().collect();
         let evidence = serde_json::json!({
             "source": src.as_str(),
-            "field": "associated",
+            "field": if link.kind.is_some() { STATED_FIELD } else { "associated" },
             "ids": ids,
             "label": link.label,
             "series_type": b_type,

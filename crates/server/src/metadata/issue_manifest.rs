@@ -371,7 +371,6 @@ mod tests {
                 })
                 .collect(),
             complete: true,
-            dates_complete: false,
             requests: 0,
         }
     }

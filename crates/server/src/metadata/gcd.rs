@@ -1,81 +1,62 @@
-//! Grand Comics Database client (`www.comics.org/api/`) — roadmap WP-6.1,
-//! full-API pass in `feat/gcd-full-api`.
+//! Grand Comics Database client (`www.comics.org/api/v2/`).
 //!
 //! The third [`MetadataProvider`], behind ComicVine and Metron in
 //! priority. GCD's value is coverage the other two lack: Golden/Silver
 //! Age runs, non-US editions, and per-story credits.
 //!
-//! ## API shape (verified against the published OpenAPI schema at
-//! `/api/schema/?format=json` and live responses, 2026-10-01)
+//! ## API shape (verified against GCD's source and live responses,
+//! 2026-12-30)
 //!
-//! - `GET /api/series/name/{name}/[year/{year}/]` — series search
-//!   (`name__icontains`, exact `year_began`), paged 50. Items are full
-//!   `Series` objects, including `active_issues` + `issue_descriptors`,
-//!   so a search result already carries its issue index.
-//! - `GET /api/series/{id}/` — series detail (same shape).
-//! - `GET /api/series/{id}/overview/` — paged 50, one row per
-//!   **non-variant** issue in sort order: `issue_id`, `descriptor`,
-//!   `number`, the three dates, `cover_url` and the issue's
-//!   `longest_story` (a full `Story` object). The narrowed issue search
-//!   reads it instead of hydrating issue details.
-//! - `GET /api/series/name/{name}/issue/{number}/[year/{year}/]` — issue
-//!   search (`series__name__icontains`, exact `number`,
-//!   `key_date__startswith=year`). Returns the slim `IssueOnly` shape
-//!   (descriptor, publication_date, price, page_count, variant_of,
-//!   series — no number, title, key date or cover).
-//! - `GET /api/issue/{id}/` — issue detail with `story_set[]` (per-story
-//!   credits/characters/genre/synopsis) and a `cover` image URL.
-//! - `GET /api/publisher/{id}/` — publisher detail. Series payloads only
-//!   carry the publisher's API URL, so the name costs one extra request;
-//!   it is cached in Redis (see [`SUMMARY_TTL_SECS`]).
-//! - Not used: `/api/series/`, `/api/publisher/` (whole-catalog crawls)
-//!   and `/api/issue/on_sale_weekly/{year}/week/{week}/` (a global
-//!   new-release feed with no Folio consumer). See
-//!   `docs/dev/metadata-providers.md` § GCD for the field-by-field audit.
+//! - `GET /series/?search=…&year_began=…` — series search, exact titles
+//!   ranked first.
+//! - `GET /issues/?series=…&number=…` — one number of a series: the base
+//!   issue and every variant, covers included. `?variant_of=false` lists
+//!   the base issues, `?barcode=` finds one by its barcode.
+//! - `GET /series/{id}/`, `/issues/{id}/`, `/stories/{id}/` — details. Only
+//!   the story record names creators, characters and reprints by id.
+//! - `GET /series-bonds/`, `/reprints/`, `/creators/{id}/`,
+//!   `/characters/{id}/`, `/groups/{id}/`.
+//! - v1 (`/api/…`) still has two things v2 lacks: the name + number lookup
+//!   across series, and the notes on editors and characters. It is only
+//!   ever an optional extra, so v1 going away costs detail, not matches.
 //!
-//! Relations are hyperlinks (`"series": "https://…/api/series/1482/?format=json"`);
-//! ids are recovered from those URLs.
+//! `docs/dev/metadata-providers.md` § GCD has the field audit and the
+//! request cost of each operation.
 //!
 //! ## Request economy
 //!
-//! Three Redis caches keep the request count down: the series summary +
-//! publisher name (7 days), the series **issue index** (`id`, `number`,
-//! `descriptor` per active issue — 24 h, filled for free from search
-//! results and series details), and **overview pages** (24 h). A
-//! narrowed issue search estimates which overview page holds the issue
-//! from the index, so matching a whole series costs ~1 request per 50
-//! issues instead of 2–5 per issue.
+//! Searches, number lookups and listing pages are cached in Redis for a
+//! day, series summaries for a week. The number lookup a search makes
+//! already holds the variants the apply needs. Extras (stories, v1 notes,
+//! bonds, covers of series) stop at [`EXTRAS_BUDGET_FLOOR`].
 //!
 //! ## Tolerance
 //!
-//! GCD declares the API's fields **unstable**. Every payload is parsed as
-//! an untyped [`serde_json::Value`] and read through alias lists
-//! ([`str_field`] and friends): a missing, renamed (to a known alias) or
-//! re-typed field degrades to `None` instead of failing the search. Only
-//! a body that isn't JSON at all is an [`ProviderError::InvalidResponse`];
-//! a list item with no recoverable id is skipped, not fatal.
+//! Every payload is parsed as an untyped [`serde_json::Value`] and read
+//! through alias lists ([`str_field`] and friends): a missing, renamed (to
+//! a known alias) or re-typed field degrades to `None` instead of failing
+//! the search. The same readers handle v1 and v2. Only a body that isn't
+//! JSON at all is an [`ProviderError::InvalidResponse`]; a list item with
+//! no recoverable id is skipped, not fatal.
 //!
 //! ## Auth + rate
 //!
-//! The API is readable anonymously, but GCD throttles anonymous clients
-//! to **30 requests/hour** and authenticated (HTTP Basic, a free
-//! comics.org account) clients to **2,000/day** (`DEFAULT_THROTTLE_RATES`
-//! in the upstream `settings.py`). Folio requires the account
-//! credentials so the provider runs on the user tier, and paces itself
-//! with two local buckets — ~100/hour ([`rate_limit::GCD_HOUR`]) and
-//! 2,000/day ([`rate_limit::GCD_DAY`]) — plus a 1 req/s velocity floor.
-//! GCD sends no budget headers; the admin budget bar is derived from the
-//! local day bucket. A 429 carries DRF's `Retry-After`, which
-//! [`http::retry_after_secs`] honours.
+//! GCD allows anonymous clients **30 requests/hour** and authenticated
+//! (HTTP Basic, a free comics.org account) clients **2,000/day**. Folio
+//! requires the account and paces itself with two local buckets —
+//! 200/hour ([`rate_limit::GCD_HOUR`]) and 2,000/day
+//! ([`rate_limit::GCD_DAY`]) — plus a 1 req/s velocity floor. GCD sends no
+//! budget headers; the admin budget bar is derived from the local day
+//! bucket. A 429 carries `Retry-After`, which [`http::retry_after_secs`]
+//! honours.
 //!
 //! ## Covers
 //!
-//! Every image URL is on `files1.comics.org`, which answers non-browser
-//! requests (and browser hotlinks) with a Cloudflare challenge. Folio
-//! keeps the URLs as data but never tries to pass the challenge:
-//! [`crate::metadata::cover_block`] remembers the host after the first
-//! challenged response, cover hashing treats GCD candidates as cover-less
-//! and "Apply cover" records `cover_unavailable` instead of failing.
+//! `cover_url` carries a short-lived `?verify=` signature. It is fetched as
+//! received and remembered without it
+//! ([`crate::metadata::cover_block::stable_url`]). The image host has at
+//! times answered every server with a Cloudflare challenge; Folio never
+//! tries to pass one, and `cover_block` remembers the refusal for an hour.
 //!
 //! ## License
 //!
@@ -85,25 +66,29 @@
 
 use crate::config::Config;
 use crate::metadata::budget;
+use crate::metadata::cache::Validators;
+use crate::metadata::cover_block::stable_url;
 use crate::metadata::http;
 use crate::metadata::identifier::{Identifier, Source, canonical_url};
 use crate::metadata::matcher::canonical_issue_number;
 use crate::metadata::provider::{
-    CreditCandidate, EntityCandidate, GenericMetadata, IssueCandidate, IssueListOpts, IssueQuery,
-    MetadataProvider, ProviderError, ProviderIssue, ProviderResult, ProviderSeriesIssues,
-    QuotaSnapshot, SeriesCandidate, SeriesQuery, VariantCoverCandidate,
+    ConditionalFetch, CreditCandidate, EntityCandidate, GenericMetadata, IssueCandidate,
+    IssueListOpts, IssueQuery, MetadataProvider, ProviderError, ProviderIssue, ProviderResult,
+    ProviderSeriesIssues, ProviderSeriesRef, QuotaSnapshot, ReprintCandidate, SeriesCandidate,
+    SeriesQuery, VariantCoverCandidate,
 };
 use crate::metadata::rate_limit::{self, BucketDef, Reservation};
 use async_trait::async_trait;
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
 use chrono::{NaiveDate, Utc};
+use entity::series_relationship::RelationshipKind;
 use redis::AsyncCommands;
 use redis::aio::ConnectionManager;
-use reqwest::header::{ACCEPT, AUTHORIZATION};
+use reqwest::header::{ACCEPT, AUTHORIZATION, IF_MODIFIED_SINCE, IF_NONE_MATCH};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::HashSet;
-use std::sync::Arc;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
@@ -125,43 +110,56 @@ const VELOCITY_FLOOR: Duration = Duration::from_millis(1100);
 /// is what keeps an issue apply at one request instead of three.
 pub const SUMMARY_TTL_SECS: u64 = 7 * 24 * 3600;
 
-/// How long a series issue index and its overview pages stay in Redis.
-/// Shorter than the summary: indexers add issues and variants daily.
+/// How long search results, number lookups and series listings stay in
+/// Redis. Shorter than the summary: indexers add issues and variants daily.
 pub const INDEX_TTL_SECS: u64 = 24 * 3600;
 
-/// DRF page size of every paginated GCD route.
-pub const PAGE_SIZE: usize = 50;
+/// A detail is fetched whole again after this long even while GCD answers
+/// `304`: its `ETag` doesn't change when only a story or a bond does.
+const FULL_REFETCH_SECS: u64 = 30 * 24 * 3600;
 
-/// Hard cap on pages walked by one search route (series name, issue
-/// name/number). Page 2 is only fetched when page 1 had no exact-name
-/// hit, so the common case stays at one request per route.
-pub const SEARCH_PAGE_CAP: u32 = 2;
+/// How long v1 is left alone after it 404s a record v2 has.
+const V1_RETIRED_SECS: u64 = 24 * 3600;
 
-/// Overview pages probed per narrowed issue search: the estimated page,
-/// then its neighbours.
-const OVERVIEW_PROBE_CAP: usize = 3;
+/// Largest page API v2 serves.
+pub const MAX_PAGE_SIZE: usize = 200;
 
-/// Overview pages read per series listing to date the numbers a coverage
-/// analysis asks about ([`IssueListOpts::date_hint`]). Numbers on pages
-/// past the cap keep `cover_date = None` and fall back to number-only
-/// matching.
-pub const LIST_DATE_PAGE_CAP: u32 = 4;
+/// Requests one series search costs at most (see [`search_terms`]).
+pub const SEARCH_REQUEST_CAP: u32 = 3;
 
-/// Issue details hydrated when the overview can't place an issue
-/// (overview route missing/renamed) — the pre-overview behaviour.
-const FALLBACK_HYDRATE_CAP: usize = 2;
+/// Pages read per series listing (5,000 issues); a runaway guard.
+const LIST_PAGE_CAP: u32 = 25;
 
-/// Same-number sibling details fetched per issue apply to collect its
-/// variant covers (GCD models a variant as its own issue whose
-/// `variant_of` points at the base).
-pub const VARIANT_DETAIL_CAP: usize = 3;
+/// Series asked for the number in a broad issue search.
+const BROAD_SERIES_CAP: usize = 3;
 
-/// Variant collection is a nice-to-have (GCD covers can't even be
-/// downloaded): it only runs while at least this many of the hourly
-/// [`rate_limit::GCD_HOUR`] requests remain, so a bulk apply drains the
-/// budget into searches + issue details first. Fantastic Four (1961)
-/// has newsstand/direct/price variants on 374 of 416 numbers.
-pub const VARIANT_BUDGET_FLOOR: u32 = 50;
+/// Stored spellings of one number tried in a narrowed search.
+const STORED_NUMBER_CAP: usize = 2;
+
+/// Barcodes looked up per broad issue search.
+const BARCODE_CAP: usize = 2;
+
+/// Series candidates given a cover per search.
+const SERIES_COVER_CAP: usize = 3;
+
+/// Comic stories whose full record is read per issue, longest first.
+const STORY_DETAIL_CAP: usize = 3;
+
+/// Optional requests (variants, story records, v1 annotations, reprints,
+/// bonds, series covers) only run while this many remain in both buckets,
+/// so a bulk apply spends the budget on searches and issue details first.
+pub const EXTRAS_BUDGET_FLOOR: u32 = 40;
+
+type Pacer = Arc<Mutex<Option<Instant>>>;
+
+/// The request pacer of an API host. Jobs build their own client, so the
+/// one-request-per-second floor has to be shared to hold.
+fn pacer_for(base_url: &str) -> Pacer {
+    static PACERS: LazyLock<std::sync::Mutex<HashMap<String, Pacer>>> =
+        LazyLock::new(Default::default);
+    let mut map = PACERS.lock().unwrap_or_else(|e| e.into_inner());
+    map.entry(base_url.to_owned()).or_default().clone()
+}
 
 /// HTTP Basic credentials for a comics.org account.
 #[derive(Clone, Debug)]
@@ -208,9 +206,9 @@ struct Inner {
     redis: ConnectionManager,
     hour_bucket: BucketDef,
     day_bucket: BucketDef,
-    /// Last request start — enforces [`VELOCITY_FLOOR`]. Held only to
-    /// compute the sleep, never across the HTTP call.
-    last_request: Mutex<Option<Instant>>,
+    /// Start of the last request sent or scheduled — enforces
+    /// [`VELOCITY_FLOOR`] across every client in the process.
+    last_request: Pacer,
     /// Network requests sent by this client instance (provider coverage
     /// reports what a listing actually cost).
     sent: std::sync::atomic::AtomicU32,
@@ -227,19 +225,6 @@ pub struct SeriesSummary {
     pub publishing_format: Option<String>,
     pub binding: Option<String>,
     pub language: Option<String>,
-}
-
-/// One active issue of a series, from the parallel
-/// `active_issues` / `issue_descriptors` lists. Cached per series under
-/// `metadata:gcd:series_index:<id>`.
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-pub struct IndexEntry {
-    pub id: String,
-    /// Canonical-ish number parsed from the descriptor (`"1"`), empty
-    /// when the lists were misaligned.
-    pub number: String,
-    /// Raw descriptor (`"1 [Cover B]"`), kept for variant ordering.
-    pub descriptor: String,
 }
 
 impl GcdClient {
@@ -289,7 +274,7 @@ impl GcdClient {
                 redis,
                 hour_bucket: rate_limit::GCD_HOUR,
                 day_bucket: rate_limit::GCD_DAY,
-                last_request: Mutex::new(None),
+                last_request: pacer_for(base_url.trim_end_matches('/')),
                 sent: std::sync::atomic::AtomicU32::new(0),
             }),
         }
@@ -307,25 +292,23 @@ impl GcdClient {
                 Err(e) => return Err(ProviderError::Transport(format!("redis: {e}"))),
             }
         }
-        let mut last = self.inner.last_request.lock().await;
-        if let Some(prev) = *last {
-            let elapsed = prev.elapsed();
-            if elapsed < VELOCITY_FLOOR {
-                let wait = VELOCITY_FLOOR - elapsed;
-                drop(last);
-                tokio::time::sleep(wait).await;
-                last = self.inner.last_request.lock().await;
-            }
-        }
-        *last = Some(Instant::now());
+        // Take the next free second, then wait for it outside the lock.
+        let start = {
+            let mut last = self.inner.last_request.lock().await;
+            let now = Instant::now();
+            let start = last.map_or(now, |prev| now.max(prev + VELOCITY_FLOOR));
+            *last = Some(start);
+            start
+        };
+        tokio::time::sleep_until(start.into()).await;
         Ok(())
     }
 
-    /// Build `<base>/api/<segments…>/` with each segment percent-encoded
-    /// as a single path segment (series names carry spaces, `&`, `?`).
-    /// A `/` can't be sent at all — GCD's Apache front end 404s an
-    /// encoded slash — so callers pass names through [`search_name`].
-    fn api_url(&self, segments: &[&str]) -> ProviderResult<url::Url> {
+    /// Build `<base>/api/[v2/]<segments…>/` with each segment
+    /// percent-encoded as a single path segment (v1 puts series names in
+    /// the path; GCD's Apache front end 404s an encoded slash there, so v1
+    /// callers pass names through [`search_name`]).
+    fn api_url(&self, version: ApiVersion, segments: &[&str]) -> ProviderResult<url::Url> {
         let mut url = url::Url::parse(&self.inner.base_url)
             .map_err(|e| ProviderError::Transport(format!("bad GCD base URL: {e}")))?;
         {
@@ -333,6 +316,9 @@ impl GcdClient {
                 .path_segments_mut()
                 .map_err(|_| ProviderError::Transport("GCD base URL cannot be a base".into()))?;
             path.pop_if_empty().push("api");
+            if version == ApiVersion::V2 {
+                path.push("v2");
+            }
             for s in segments {
                 path.push(s);
             }
@@ -342,63 +328,71 @@ impl GcdClient {
         Ok(url)
     }
 
-    async fn get_json(&self, segments: &[&str]) -> ProviderResult<Value> {
-        self.get_json_page(segments, 1).await
-    }
-
-    /// One authenticated GET returning the parsed JSON body. Bucket
-    /// reservation → retrying send → status classification; the last
-    /// error / clear is recorded in Redis for the admin card. `page > 1`
-    /// adds DRF's `page` query parameter.
-    async fn get_json_page(&self, segments: &[&str], page: u32) -> ProviderResult<Value> {
+    /// One authenticated GET: bucket reservation → retrying send → status
+    /// classification. Returns the response for `2xx`, and for `304` when
+    /// `validators` were sent. The last error / clear is recorded in Redis
+    /// for the admin card, for v2 only: v1 requests are optional extras
+    /// whose failure is not a provider fault.
+    async fn send(
+        &self,
+        version: ApiVersion,
+        segments: &[&str],
+        query: &[(&str, String)],
+        validators: Option<&Validators>,
+    ) -> ProviderResult<http::Response> {
         self.reserve_slot().await?;
         self.inner
             .sent
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let url = self.api_url(segments)?;
+        let url = self.api_url(version, segments)?;
         let opts = http::RequestOpts {
             deadline: Some(Instant::now() + REQUEST_DEADLINE),
             ..Default::default()
         };
-        let mut query: Vec<(&str, String)> = vec![("format", "json".to_owned())];
-        if page > 1 {
-            query.push(("page", page.to_string()));
-        }
         let build = || {
-            self.inner
+            let mut req = self
+                .inner
                 .http
                 .get(url.clone())
-                .query(&query)
                 .header(AUTHORIZATION, &self.inner.auth_header)
-                .header(ACCEPT, "application/json")
+                .header(ACCEPT, "application/json");
+            if !query.is_empty() {
+                req = req.query(query);
+            }
+            if let Some(v) = validators {
+                if let Some(etag) = v.etag.as_deref() {
+                    req = req.header(IF_NONE_MATCH, etag);
+                }
+                if let Some(lm) = v.last_modified.as_deref() {
+                    req = req.header(IF_MODIFIED_SINCE, lm);
+                }
+            }
+            req
         };
+        let core = version == ApiVersion::V2;
         let resp =
             match http::send_with_retry(build, &opts, &|s| s.to_owned(), || self.reserve_slot())
                 .await
             {
                 Ok(resp) => resp,
                 Err(e) => {
-                    budget::record_error(&self.inner.redis, Source::Gcd, &e.to_string()).await;
+                    if core {
+                        budget::record_error(&self.inner.redis, Source::Gcd, &e.to_string()).await;
+                    }
                     return Err(e);
                 }
             };
         let status = resp.status;
-        if status.is_success() {
-            return match serde_json::from_slice::<Value>(&resp.body) {
-                Ok(v) => {
-                    budget::clear_error(&self.inner.redis, Source::Gcd).await;
-                    Ok(v)
-                }
-                Err(e) => {
-                    let err = ProviderError::InvalidResponse(format!("GCD body is not JSON: {e}"));
-                    budget::record_error(&self.inner.redis, Source::Gcd, &err.to_string()).await;
-                    Err(err)
-                }
-            };
+        let not_modified = status == reqwest::StatusCode::NOT_MODIFIED && validators.is_some();
+        if status.is_success() || not_modified {
+            if core {
+                budget::clear_error(&self.inner.redis, Source::Gcd).await;
+            }
+            return Ok(resp);
         }
         let err = match status.as_u16() {
             401 | 403 => ProviderError::Unauthorized(resp.snippet(256)),
-            404 => ProviderError::NotFound(resp.snippet(256)),
+            404 | 410 => ProviderError::NotFound(resp.snippet(256)),
             429 => ProviderError::QuotaExceeded {
                 retry_after_secs: http::retry_after_secs(
                     &resp.headers,
@@ -407,54 +401,136 @@ impl GcdClient {
             },
             _ => ProviderError::Upstream(format!("HTTP {status}: {}", resp.snippet(256))),
         };
-        if let ProviderError::QuotaExceeded { retry_after_secs } = err {
-            // GCD's throttle answered before our bucket did: drain the
-            // window its `Retry-After` points at.
-            let bucket = if retry_after_secs <= rate_limit::GCD_HOUR.window.as_secs() {
-                rate_limit::GCD_HOUR
-            } else {
-                rate_limit::GCD_DAY
-            };
-            let mut redis = self.inner.redis.clone();
-            rate_limit::exhaust(&mut redis, &bucket, retry_after_secs).await;
-        }
-        // A 404 past page 1 is DRF's expected "invalid page" (an
-        // overview probe ran off the end), not a provider fault worth
-        // surfacing on the admin card.
-        if !(page > 1 && matches!(err, ProviderError::NotFound(_))) {
+        if core {
+            if let ProviderError::QuotaExceeded { retry_after_secs } = err {
+                // GCD's throttle answered before our bucket did: drain the
+                // window its `Retry-After` points at.
+                let bucket = if retry_after_secs <= rate_limit::GCD_HOUR.window.as_secs() {
+                    rate_limit::GCD_HOUR
+                } else {
+                    rate_limit::GCD_DAY
+                };
+                let mut redis = self.inner.redis.clone();
+                rate_limit::exhaust(&mut redis, &bucket, retry_after_secs).await;
+            }
             budget::record_error(&self.inner.redis, Source::Gcd, &err.to_string()).await;
         }
         Err(err)
     }
 
-    /// Walk a paginated route from page 1, collecting `results` items,
-    /// until `next` is empty, `stop(items so far)` says enough, or
-    /// `max_pages` is hit. A 404 or quota error past page 1 ends the
-    /// walk with what was collected; on page 1 it propagates.
-    async fn walk_pages(
-        &self,
-        segments: &[&str],
-        max_pages: u32,
-        stop: &(dyn Fn(&[Value]) -> bool + Send + Sync),
-    ) -> ProviderResult<Vec<Value>> {
-        let mut items: Vec<Value> = Vec::new();
-        for page in 1..=max_pages.max(1) {
-            let body = match self.get_json_page(segments, page).await {
-                Ok(b) => b,
-                Err(e @ (ProviderError::NotFound(_) | ProviderError::QuotaExceeded { .. }))
-                    if page > 1 =>
-                {
-                    tracing::debug!(page, error = %e, "gcd: pagination stopped early");
-                    break;
-                }
-                Err(e) => return Err(e),
-            };
-            items.extend(result_items(&body).into_iter().cloned());
-            if !has_next_page(&body) || stop(&items) {
-                break;
+    /// GET an API v2 route.
+    async fn v2(&self, segments: &[&str], query: &[(&str, String)]) -> ProviderResult<Value> {
+        let resp = self.send(ApiVersion::V2, segments, query, None).await?;
+        self.parse_v2(&resp).await
+    }
+
+    async fn parse_v2(&self, resp: &http::Response) -> ProviderResult<Value> {
+        match serde_json::from_slice::<Value>(&resp.body) {
+            Ok(v) => Ok(v),
+            Err(e) => {
+                let err = ProviderError::InvalidResponse(format!("GCD body is not JSON: {e}"));
+                budget::record_error(&self.inner.redis, Source::Gcd, &err.to_string()).await;
+                Err(err)
             }
         }
-        Ok(items)
+    }
+
+    /// Conditional v2 detail GET. `None` is a `304`. Validators are only
+    /// sent while the [`FULL_REFETCH_SECS`] marker for the record lives:
+    /// GCD computes a record's `ETag` from that record alone, so an edit to
+    /// one of an issue's stories (or a new series bond) would otherwise
+    /// never be seen.
+    async fn v2_detail(
+        &self,
+        entity: &str,
+        id: &str,
+        validators: Option<&Validators>,
+    ) -> ProviderResult<Option<(Value, Validators)>> {
+        let validators = match validators.filter(|v| !v.is_empty()) {
+            Some(v)
+                if self
+                    .cache_get::<bool>(&full_key(entity, id))
+                    .await
+                    .is_some() =>
+            {
+                Some(v)
+            }
+            _ => None,
+        };
+        let resp = self
+            .send(ApiVersion::V2, &[entity, id], &[], validators)
+            .await?;
+        if resp.status == reqwest::StatusCode::NOT_MODIFIED {
+            return Ok(None);
+        }
+        let v = self.parse_v2(&resp).await?;
+        Ok(Some((v, Validators::from_headers(&resp.headers))))
+    }
+
+    /// Close a detail fetch: a complete payload keeps its validators and
+    /// starts the full-refetch clock; one that skipped an optional request
+    /// carries none, so the next refresh fetches it whole.
+    async fn finish_detail(
+        &self,
+        entity: &str,
+        id: &str,
+        payload: GenericMetadata,
+        validators: Validators,
+        complete: bool,
+    ) -> ConditionalFetch {
+        if complete {
+            self.cache_put(&full_key(entity, id), &true, FULL_REFETCH_SECS)
+                .await;
+        }
+        ConditionalFetch::Fresh {
+            payload: Box::new(payload),
+            validators: if complete {
+                validators
+            } else {
+                Validators::default()
+            },
+        }
+    }
+
+    /// GET an API v1 route. v1 is the older API; Folio asks it only for
+    /// what v2 doesn't publish yet, and always as an optional extra. GCD
+    /// throttles it separately, so its `429` pauses v1 alone, and a `404`
+    /// on a record v2 has (v1 retired) pauses it for a day.
+    async fn v1(&self, segments: &[&str]) -> ProviderResult<Value> {
+        if self.cache_get::<bool>(V1_PAUSED_KEY).await.is_some() {
+            return Err(ProviderError::NotFound("GCD API v1 is paused".into()));
+        }
+        let query = [("format", "json".to_owned())];
+        match self.send(ApiVersion::V1, segments, &query, None).await {
+            Ok(resp) => serde_json::from_slice(&resp.body).map_err(|e| {
+                ProviderError::InvalidResponse(format!("GCD v1 body is not JSON: {e}"))
+            }),
+            Err(ProviderError::QuotaExceeded { retry_after_secs }) => {
+                // Our own bucket denies before anything is sent; that is a
+                // real "out of budget" and must stay one.
+                if !self.has_budget(1).await {
+                    return Err(ProviderError::QuotaExceeded { retry_after_secs });
+                }
+                self.cache_put(V1_PAUSED_KEY, &true, retry_after_secs.max(60))
+                    .await;
+                Err(ProviderError::NotFound("GCD API v1 is throttled".into()))
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Whether at least `floor` requests remain in both buckets. Optional
+    /// requests check a floor first so a bulk run spends the budget on
+    /// searches and issue details before extras.
+    async fn has_budget(&self, floor: u32) -> bool {
+        let mut redis = self.inner.redis.clone();
+        for bucket in [&self.inner.hour_bucket, &self.inner.day_bucket] {
+            match rate_limit::snapshot(&mut redis, bucket).await {
+                Ok((remaining, _)) if remaining >= floor => {}
+                _ => return false,
+            }
+        }
+        true
     }
 
     async fn cache_get<T: serde::de::DeserializeOwned>(&self, key: &str) -> Option<T> {
@@ -471,261 +547,199 @@ impl GcdClient {
         let _: Result<(), _> = conn.set_ex(key, raw, ttl_secs).await;
     }
 
-    /// Publisher display name for a GCD publisher id, Redis-cached.
-    /// Best-effort: any failure yields `None` (the field just stays
-    /// empty) rather than failing the detail fetch that needed it.
-    async fn publisher_name(&self, publisher_id: &str) -> Option<String> {
-        if let Some(name) = self.cached_publisher_name(publisher_id).await {
-            return Some(name);
+    /// Series summary for `series_id`, Redis-cached. One request on a miss.
+    /// Best-effort: a failure leaves the series fields empty.
+    async fn series_summary(&self, series_id: &str) -> Option<SeriesSummary> {
+        if let Some(s) = self.cached_summary(series_id).await {
+            return Some(s);
         }
-        let v = self.get_json(&["publisher", publisher_id]).await.ok()?;
-        let name = str_field(&v, &["name", "publisher_name", "title"])?;
-        self.cache_put(
-            &format!("metadata:gcd:publisher:{publisher_id}"),
-            &name,
-            SUMMARY_TTL_SECS,
-        )
-        .await;
-        Some(name)
+        let v = self.v2(&["series", series_id], &[]).await.ok()?;
+        let summary = summary_from_series(&v);
+        self.store_summary(series_id, &summary).await;
+        Some(summary)
     }
 
-    /// Cache-only publisher lookup (never spends a request) — used to
-    /// decorate search candidates.
-    async fn cached_publisher_name(&self, publisher_id: &str) -> Option<String> {
-        self.cache_get::<String>(&format!("metadata:gcd:publisher:{publisher_id}"))
+    async fn cached_summary(&self, series_id: &str) -> Option<SeriesSummary> {
+        self.cache_get(&format!("metadata:gcd:series:{series_id}"))
             .await
     }
 
-    /// Resolve the `publisher` field of a series payload: an inline name
-    /// or `{name}` object is used directly; a hyperlink costs one
-    /// (cached) publisher fetch.
-    async fn resolve_publisher(&self, v: &Value) -> Option<String> {
-        match pick(v, &["publisher", "publisher_url"])? {
-            Value::Object(_) => str_field(pick(v, &["publisher"])?, &["name"]),
-            Value::String(s) => match id_from_url(s, "publisher") {
-                Some(id) => self.publisher_name(&id).await,
-                None => non_empty(s),
-            },
-            _ => None,
-        }
-    }
-
-    /// Series summary for `series_id`, Redis-cached. Costs one series
-    /// fetch (+ one publisher fetch) on a miss.
-    async fn series_summary(&self, series_id: &str) -> Option<SeriesSummary> {
-        let key = format!("metadata:gcd:series:{series_id}");
-        if let Some(s) = self.cache_get::<SeriesSummary>(&key).await {
-            return Some(s);
-        }
-        let v = self.get_json(&["series", series_id]).await.ok()?;
-        Some(self.store_series_detail(series_id, &v).await)
-    }
-
-    /// Cache everything a series payload gives us: the summary (resolving
-    /// the publisher name) and the issue index.
-    async fn store_series_detail(&self, series_id: &str, v: &Value) -> SeriesSummary {
-        let mut summary = summary_from_series(v);
-        summary.publisher = self.resolve_publisher(v).await;
+    async fn store_summary(&self, series_id: &str, summary: &SeriesSummary) {
         self.cache_put(
             &format!("metadata:gcd:series:{series_id}"),
-            &summary,
+            summary,
             SUMMARY_TTL_SECS,
         )
         .await;
-        self.store_index(series_id, v).await;
-        summary
     }
 
-    async fn store_index(&self, series_id: &str, v: &Value) {
-        let index = series_index_entries(v);
-        if !index.is_empty() {
-            self.cache_put(
-                &format!("metadata:gcd:series_index:{series_id}"),
-                &index,
-                INDEX_TTL_SECS,
-            )
-            .await;
+    /// `GET /series/?search=…[&year_began=…]` — GCD ranks exact titles
+    /// first, then prefixes, then substrings, so one page is enough even
+    /// for "Batman" (99 series of that exact title).
+    /// Cached for [`INDEX_TTL_SECS`]: a batch over one series' issues asks
+    /// the same question once.
+    async fn series_rows(
+        &self,
+        name: &str,
+        year_began: Option<i32>,
+    ) -> ProviderResult<Vec<SeriesRow>> {
+        let key = format!(
+            "metadata:gcd:v2:search:{}:{}",
+            name.to_lowercase(),
+            year_began.map(|y| y.to_string()).unwrap_or_default()
+        );
+        if let Some(rows) = self.cache_get::<Vec<SeriesRow>>(&key).await {
+            return Ok(rows);
         }
-    }
-
-    /// Search results are full `Series` payloads: cache their issue
-    /// index for free (and the summary when the publisher name is
-    /// already cached), so a narrowed issue search right after a series
-    /// match skips the series-detail request.
-    async fn cache_series_from_search(&self, series_id: &str, v: &Value) {
-        self.store_index(series_id, v).await;
-        let key = format!("metadata:gcd:series:{series_id}");
-        if self.cache_get::<SeriesSummary>(&key).await.is_some() {
-            return;
+        let mut query = vec![
+            ("search", name.to_owned()),
+            ("page_size", MAX_PAGE_SIZE.to_string()),
+        ];
+        if let Some(y) = year_began {
+            query.push(("year_began", y.to_string()));
         }
-        let publisher = match related_id(v, &["publisher", "publisher_url"], "publisher") {
-            Some(pid) => match self.cached_publisher_name(&pid).await {
-                Some(name) => Some(name),
-                // Can't complete the summary without a request; leave
-                // it for `series_summary` to fill on demand.
-                None => return,
-            },
-            None => None,
-        };
-        let mut summary = summary_from_series(v);
-        summary.publisher = publisher;
-        self.cache_put(&key, &summary, SUMMARY_TTL_SECS).await;
+        let body = self.v2(&["series"], &query).await?;
+        let rows: Vec<SeriesRow> = result_items(&body)
+            .into_iter()
+            .filter_map(SeriesRow::from_value)
+            .collect();
+        self.cache_put(&key, &rows, INDEX_TTL_SECS).await;
+        Ok(rows)
     }
 
-    /// The series' issue index — Redis, else one series-detail request
-    /// (which also refreshes the summary).
-    async fn series_index(&self, series_id: &str) -> ProviderResult<Vec<IndexEntry>> {
-        let key = format!("metadata:gcd:series_index:{series_id}");
-        if let Some(idx) = self.cache_get::<Vec<IndexEntry>>(&key).await {
-            return Ok(idx);
+    /// Every issue row (base and variants) GCD files under `number` in a
+    /// series: one request that carries the covers of all of them. `number`
+    /// is matched exactly as GCD stores it. Cached for [`INDEX_TTL_SECS`]
+    /// so the apply after a search reuses the search's answer.
+    async fn rows_for_number(&self, series_id: &str, number: &str) -> ProviderResult<Vec<Value>> {
+        let key = number_rows_key(series_id, number);
+        if let Some(rows) = self.cache_get::<Vec<Value>>(&key).await {
+            return Ok(rows);
         }
-        let v = self.get_json(&["series", series_id]).await?;
-        let _ = self.store_series_detail(series_id, &v).await;
-        Ok(series_index_entries(&v))
+        let query = [
+            ("series", series_id.to_owned()),
+            ("number", number.to_owned()),
+            ("page_size", MAX_PAGE_SIZE.to_string()),
+        ];
+        let body = self.v2(&["issues"], &query).await?;
+        let rows: Vec<Value> = result_items(&body).into_iter().cloned().collect();
+        if !rows.is_empty() {
+            self.cache_put(&key, &rows, INDEX_TTL_SECS).await;
+        }
+        Ok(rows)
     }
 
-    /// [`MetadataProvider::list_series_issues`] for GCD: the issue index
-    /// (ids + numbers; cached, free after a search), the series summary
-    /// for the display name, and the overview pages that hold the
-    /// `date_hint` numbers (one request per 50 issues, cached 24 h) for
-    /// cover dates.
-    async fn list_issues_with_dates(
+    /// The series' base issues in GCD's order, and whether the listing is
+    /// complete. Pages of [`MAX_PAGE_SIZE`] are cached one by one, so a
+    /// walk the quota interrupts resumes where it stopped.
+    async fn series_listing(
+        &self,
+        series_id: &str,
+        max_pages: u32,
+    ) -> ProviderResult<(Vec<ListedIssue>, bool)> {
+        let mut out = Vec::new();
+        for page in 1..=max_pages.max(1) {
+            let got = match self.cached_listing_page(series_id, page).await {
+                Some(p) => p,
+                None => {
+                    let mut query = vec![
+                        ("series", series_id.to_owned()),
+                        ("variant_of", "false".to_owned()),
+                        ("page_size", MAX_PAGE_SIZE.to_string()),
+                    ];
+                    if page > 1 {
+                        query.push(("page", page.to_string()));
+                    }
+                    let body = self.v2(&["issues"], &query).await?;
+                    let p = ListingPage {
+                        issues: result_items(&body)
+                            .into_iter()
+                            .filter_map(ListedIssue::from_value)
+                            .collect(),
+                        more: has_next_page(&body),
+                    };
+                    self.cache_put(&listing_key(series_id, page), &p, INDEX_TTL_SECS)
+                        .await;
+                    p
+                }
+            };
+            out.extend(got.issues);
+            if !got.more {
+                return Ok((out, true));
+            }
+        }
+        tracing::debug!(
+            series_id,
+            max_pages,
+            "gcd: issue listing stopped at the page cap"
+        );
+        Ok((out, false))
+    }
+
+    async fn cached_listing_page(&self, series_id: &str, page: u32) -> Option<ListingPage> {
+        self.cache_get(&listing_key(series_id, page)).await
+    }
+
+    /// The whole listing when every page of it is cached (no request).
+    async fn cached_listing(&self, series_id: &str) -> Option<Vec<ListedIssue>> {
+        let mut out = Vec::new();
+        for page in 1..=LIST_PAGE_CAP {
+            let p = self.cached_listing_page(series_id, page).await?;
+            out.extend(p.issues);
+            if !p.more {
+                return Some(out);
+            }
+        }
+        None
+    }
+
+    /// [`MetadataProvider::list_series_issues`]: one entry per distinct
+    /// number, the entry without a `[label]` winning over a labelled one
+    /// (`"500"` over `"500 [Director's Cut]"`).
+    async fn list_issues(
         &self,
         series_id: &str,
         opts: &IssueListOpts,
     ) -> ProviderResult<ProviderSeriesIssues> {
         let sent_before = self.inner.sent.load(std::sync::atomic::Ordering::Relaxed);
-        let index = self.series_index(series_id).await?;
-        let summary = self.series_summary(series_id).await.unwrap_or_default();
-
-        // One entry per distinct number; the base issue (descriptor with
-        // no `[variant]` bracket) wins over a variant listed first.
-        let mut issues: Vec<ProviderIssue> = Vec::new();
-        let mut is_base: Vec<bool> = Vec::new();
-        for e in &index {
-            if e.number.is_empty() {
-                continue;
-            }
-            let number = canonical_issue_number(&e.number);
-            let base = !has_variant_bracket(&e.descriptor);
-            match issues.iter().position(|i| i.number == number) {
-                Some(pos) => {
-                    if base && !is_base[pos] {
-                        issues[pos].external_id = Some(e.id.clone());
-                        is_base[pos] = true;
-                    }
-                }
-                None => {
-                    issues.push(ProviderIssue {
-                        external_id: Some(e.id.clone()),
-                        number,
-                        cover_date: None,
-                        year_only: false,
-                    });
-                    is_base.push(base);
-                }
-            }
-        }
-
-        // Date the hinted numbers from the overview pages holding them.
         let cap = if opts.max_pages == 0 {
-            LIST_DATE_PAGE_CAP
+            LIST_PAGE_CAP
         } else {
             opts.max_pages
         };
-        let wanted: HashSet<String> = opts
-            .date_hint
-            .iter()
-            .map(|n| issue_number_key(n))
-            .filter(|k| issues.iter().any(|i| issue_number_key(&i.number) == *k))
-            .collect();
-        let mut pages: Vec<u32> = wanted
-            .iter()
-            .filter_map(|k| distinct_number_position(&index, k))
-            .map(|pos| (pos / PAGE_SIZE + 1) as u32)
-            .collect();
-        pages.sort_unstable();
-        pages.dedup();
-        let mut read_pages: HashSet<u32> = HashSet::new();
-        let mut dated: HashSet<String> = HashSet::new();
-        let mut queue: Vec<u32> = pages;
-        let mut neighbours_added = false;
-        let mut i = 0usize;
-        while i < queue.len() {
-            let page = queue[i];
-            i += 1;
-            if !read_pages.insert(page) {
+        let (listing, complete) = self.series_listing(series_id, cap).await?;
+        let summary = self.series_summary(series_id).await.unwrap_or_default();
+        let mut issues: Vec<ProviderIssue> = Vec::new();
+        let mut at: HashMap<String, (usize, bool)> = HashMap::new();
+        for e in listing {
+            let number = canonical_issue_number(&descriptor_number(&e.number));
+            if number.is_empty() {
                 continue;
             }
-            if read_pages.len() as u32 > cap {
-                break;
-            }
-            let body = match self.overview_page(series_id, page).await {
-                Ok(b) => b,
-                Err(e @ ProviderError::QuotaExceeded { .. }) => return Err(e),
-                Err(e) => {
-                    tracing::debug!(series_id, page, error = %e, "gcd: overview page unavailable for dating");
-                    continue;
-                }
+            let issue = ProviderIssue {
+                external_id: Some(e.id),
+                number: number.clone(),
+                cover_date: e.cover_date,
+                year_only: e.year_only,
             };
-            for row in result_items(&body) {
-                let key = overview_row_number_key(row);
-                if key.is_empty() {
-                    continue;
+            match at.get(&number).copied() {
+                None => {
+                    at.insert(number, (issues.len(), e.labelled));
+                    issues.push(issue);
                 }
-                // The first overview row of a number is its base issue;
-                // a later same-numbered row (`"500 [Director's Cut]"`)
-                // must not replace its id.
-                if dated.contains(&key) {
-                    continue;
+                Some((pos, true)) if !e.labelled => {
+                    issues[pos] = issue;
+                    at.insert(number, (pos, false));
                 }
-                let Some(issue) = issues
-                    .iter_mut()
-                    .find(|i| issue_number_key(&i.number) == key)
-                else {
-                    continue;
-                };
-                if issue.cover_date.is_none() {
-                    (issue.cover_date, issue.year_only) = listing_cover_date(row);
-                }
-                if let Some(id) = pick(row, &["issue_id", "id"]).and_then(|v| match v {
-                    Value::Number(n) => Some(n.to_string()),
-                    Value::String(s) if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) => {
-                        Some(s.clone())
-                    }
-                    _ => None,
-                }) {
-                    issue.external_id = Some(id);
-                }
-                dated.insert(key);
-            }
-            // Index positions drift from overview rows (variants): probe
-            // the neighbours once for whatever the estimate missed.
-            if i == queue.len() && !neighbours_added {
-                neighbours_added = true;
-                let missing: Vec<u32> = wanted
-                    .iter()
-                    .filter(|k| !dated.contains(*k))
-                    .filter_map(|k| distinct_number_position(&index, k))
-                    .map(|pos| (pos / PAGE_SIZE + 1) as u32)
-                    .collect();
-                for p in missing {
-                    for n in [p + 1, p.saturating_sub(1)] {
-                        if n >= 1 && !read_pages.contains(&n) && !queue.contains(&n) {
-                            queue.push(n);
-                        }
-                    }
-                }
+                Some(_) => {}
             }
         }
-        let dates_complete = !issues.is_empty() && issues.iter().all(|i| i.cover_date.is_some());
         Ok(ProviderSeriesIssues {
             series_name: summary.name,
             year_began: summary.year_began,
             publisher: summary.publisher,
             issues,
-            complete: true,
-            dates_complete,
+            complete,
             requests: self
                 .inner
                 .sent
@@ -734,136 +748,60 @@ impl GcdClient {
         })
     }
 
-    /// One overview page (raw JSON), Redis-cached for [`INDEX_TTL_SECS`].
-    async fn overview_page(&self, series_id: &str, page: u32) -> ProviderResult<Value> {
-        let key = format!("metadata:gcd:overview:{series_id}:{page}");
-        if let Some(v) = self.cache_get::<Value>(&key).await {
-            return Ok(v);
-        }
-        let v = self
-            .get_json_page(&["series", series_id, "overview"], page)
-            .await?;
-        self.cache_put(&key, &v, INDEX_TTL_SECS).await;
-        Ok(v)
-    }
-
-    /// Fetch issue details and turn them into candidates, folding a
-    /// variant's cover into its parent's `alternate_cover_urls` when the
-    /// parent is in the same batch. Failures on individual details are
-    /// skipped — a search shouldn't die because one variant 404s.
-    async fn hydrate_issues(&self, ids: &[String]) -> ProviderResult<Vec<IssueCandidate>> {
-        let mut primaries: Vec<IssueCandidate> = Vec::new();
-        let mut variants: Vec<(Option<String>, IssueCandidate)> = Vec::new();
-        for id in ids {
-            match self.get_json(&["issue", id]).await {
-                Ok(v) => {
-                    let Some(cand) = issue_detail_to_candidate(&v, Some(id)) else {
-                        continue;
-                    };
-                    match variant_parent_id(&v) {
-                        Some(parent) => variants.push((Some(parent), cand)),
-                        None => primaries.push(cand),
-                    }
-                }
-                Err(e @ ProviderError::QuotaExceeded { .. }) => {
-                    // Out of budget mid-batch: keep what we have, or
-                    // surface the quota so the run parks instead of
-                    // reporting "no match".
-                    if primaries.is_empty() && variants.is_empty() {
-                        return Err(e);
-                    }
-                    break;
-                }
-                Err(e) => {
-                    tracing::debug!(issue_id = %id, error = %e, "gcd: issue hydrate failed; skipping");
-                }
-            }
-        }
-        for (parent, cand) in variants {
-            let host = parent
-                .as_deref()
-                .and_then(|p| primaries.iter_mut().find(|c| c.external_id == p));
-            match host {
-                Some(host) => {
-                    if let Some(url) = cand.cover_image_url {
-                        host.alternate_cover_urls.push(url);
-                    }
-                }
-                None => primaries.push(cand),
-            }
-        }
-        Ok(primaries)
-    }
-
-    /// Narrowed issue search (series already matched): locate the issue
-    /// in the series **overview** — one page carries cover URL, dates
-    /// and main story for 50 issues — instead of hydrating issue details.
-    /// The issue index says which page to read (`position / 50`); the
-    /// neighbouring pages absorb drift between the index (which counts
-    /// distinct numbers) and the overview (which lists non-variant
-    /// issues). Falls back to hydrating details only when the overview
-    /// can't place the issue.
+    /// Narrowed issue search (series already matched): one request for the
+    /// number. GCD matches the number as stored, which is not always the
+    /// canonical one (`"42 (471)"`, `"[163]"`, `"1/2"`); the series listing
+    /// supplies the stored form when it is cached or the plain number finds
+    /// nothing.
     async fn search_issue_narrowed(
         &self,
         series_id: &str,
         number: &str,
     ) -> ProviderResult<Vec<IssueCandidate>> {
-        let index = self.series_index(series_id).await?;
         let wanted = issue_number_key(number);
-        let Some(pos) = distinct_number_position(&index, &wanted) else {
-            return Ok(Vec::new());
+        let cached = self.cached_listing(series_id).await;
+        let listed = cached.is_some();
+        let mut numbers = match &cached {
+            Some(l) => stored_numbers(l, &wanted),
+            None => vec![number.to_owned()],
         };
+        let mut rows = self.rows_for_numbers(series_id, &numbers, &wanted).await?;
+        if !listed && !rows.iter().any(|r| variant_parent_id(r).is_none()) {
+            let (listing, _) = self.series_listing(series_id, LIST_PAGE_CAP).await?;
+            numbers = stored_numbers(&listing, &wanted);
+            rows = self.rows_for_numbers(series_id, &numbers, &wanted).await?;
+        }
+        if rows.is_empty() {
+            return Ok(Vec::new());
+        }
         let summary = self.series_summary(series_id).await.unwrap_or_default();
-        let estimate = pos / PAGE_SIZE + 1;
-        let mut pages: Vec<usize> = vec![estimate, estimate + 1];
-        if estimate > 1 {
-            pages.push(estimate - 1);
-        }
-        for page in pages.into_iter().take(OVERVIEW_PROBE_CAP) {
-            match self.overview_page(series_id, page as u32).await {
-                Ok(body) => {
-                    let hits: Vec<IssueCandidate> = result_items(&body)
-                        .into_iter()
-                        .filter(|row| overview_row_number_key(row) == wanted)
-                        .filter_map(|row| overview_row_to_candidate(row, series_id, &summary))
-                        .collect();
-                    if !hits.is_empty() {
-                        return Ok(hits);
-                    }
-                }
-                Err(e @ ProviderError::QuotaExceeded { .. }) => return Err(e),
-                // Out-of-range page (DRF 404) — try the next probe.
-                Err(ProviderError::NotFound(_)) if page > 1 => {}
-                Err(e) => {
-                    tracing::debug!(
-                        series_id,
-                        page,
-                        error = %e,
-                        "gcd: overview unavailable; falling back to issue details"
-                    );
-                    break;
-                }
-            }
-        }
-        let ids: Vec<String> = index
-            .iter()
-            .filter(|e| issue_number_key(&e.number) == wanted)
-            .map(|e| e.id.clone())
-            .take(FALLBACK_HYDRATE_CAP)
-            .collect();
-        self.hydrate_issues(&ids).await
+        Ok(rows_to_candidates(&rows, series_id, &summary))
     }
 
-    /// Broad issue search (no series match yet): the
-    /// `name/issue/number/year` route first, the year-less route when
-    /// that has no base (non-variant) issue. No detail hydration — the
-    /// `IssueOnly` rows carry the series id, descriptor and publication
-    /// date the matcher needs, and GCD covers can't be hashed anyway.
+    async fn rows_for_numbers(
+        &self,
+        series_id: &str,
+        numbers: &[String],
+        wanted: &str,
+    ) -> ProviderResult<Vec<Value>> {
+        let mut rows = Vec::new();
+        for n in numbers.iter().take(STORED_NUMBER_CAP) {
+            rows.extend(self.rows_for_number(series_id, n).await?);
+        }
+        rows.retain(|r| row_number_key(r) == wanted);
+        Ok(rows)
+    }
+
+    /// Broad issue search (no series match yet): find the series that
+    /// could hold the issue by name and publication span, then ask each for
+    /// the number — which also brings the covers the matcher compares. When
+    /// none has it, v1's name + number route looks across every series
+    /// whose name contains the term.
     async fn search_issue_broad(
         &self,
+        query: &IssueQuery,
         series_name: &str,
         number: &str,
-        cover_year: Option<i32>,
         limit: usize,
     ) -> ProviderResult<Vec<IssueCandidate>> {
         let q = search_name(series_name);
@@ -871,134 +809,663 @@ impl GcdClient {
             return Ok(Vec::new());
         }
         let want = name_key(series_name);
-        let enough = move |items: &[Value]| {
-            items
-                .iter()
-                .filter(|it| variant_parent_id(it).is_none())
-                .count()
-                >= limit
-        };
-        let mut items: Vec<Value> = Vec::new();
-        if let Some(y) = cover_year {
-            let y = y.to_string();
-            items = self
-                .walk_pages(
-                    &["series", "name", &q, "issue", number, "year", &y],
-                    SEARCH_PAGE_CAP,
-                    &enough,
-                )
+        let wanted = issue_number_key(number);
+        let by_barcode = self.search_issue_barcode(&query.barcodes, &wanted).await?;
+        if !by_barcode.is_empty() {
+            return Ok(by_barcode);
+        }
+        let mut series: Vec<SeriesRow> = Vec::new();
+        for term in search_terms(series_name) {
+            series = self.series_rows(&term, None).await?;
+            series.retain(|r| name_key(&r.name) == want);
+            if !series.is_empty() {
+                break;
+            }
+        }
+        series.retain(|r| query.cover_year.is_none_or(|y| r.may_hold_year(y)));
+        series.sort_by_key(|r| {
+            (
+                r.year_distance(query.series_year),
+                r.language.as_deref() != Some("en"),
+                r.format().format.is_some_and(is_collected_label),
+                std::cmp::Reverse(r.issue_count.unwrap_or(0)),
+            )
+        });
+        let mut out: Vec<IssueCandidate> = Vec::new();
+        for row in series.iter().take(BROAD_SERIES_CAP) {
+            match self.rows_for_number(&row.id, number).await {
+                Ok(mut rows) => {
+                    rows.retain(|r| row_number_key(r) == wanted);
+                    out.extend(rows_to_candidates(&rows, &row.id, &row.summary()));
+                }
+                Err(e @ ProviderError::QuotaExceeded { .. }) => return Err(e),
+                Err(e) => {
+                    tracing::debug!(series_id = %row.id, error = %e, "gcd: number lookup failed; skipping");
+                }
+            }
+        }
+        if out.is_empty() {
+            out = self
+                .search_issue_v1(&q, &want, number, query.cover_year)
                 .await?;
         }
-        // The year is GCD's key date, which is often a month off the
-        // local value around New Year (or the on-sale date); widen
-        // rather than report nothing.
-        if !items.iter().any(|it| variant_parent_id(it).is_none()) {
-            items = self
-                .walk_pages(
-                    &["series", "name", &q, "issue", number],
-                    SEARCH_PAGE_CAP,
-                    &enough,
-                )
-                .await?;
-        }
-        let mut out: Vec<(bool, IssueCandidate)> = Vec::new();
-        for item in &items {
-            if variant_parent_id(item).is_some() {
-                continue;
-            }
-            let Some(mut c) = issue_list_to_candidate(item) else {
-                continue;
-            };
-            if out.iter().any(|(_, x)| x.external_id == c.external_id) {
-                continue;
-            }
-            // Cache-only enrichment: a summary we already hold gives the
-            // real publishing format (TPB vs ongoing) for WP-5.6.
-            if let Some(sid) = c.series_external_id.clone()
-                && let Some(summary) = self
-                    .cache_get::<SeriesSummary>(&format!("metadata:gcd:series:{sid}"))
-                    .await
-                && let Some(hint) = gcd_format(
-                    summary.publishing_format.as_deref(),
-                    summary.binding.as_deref(),
-                )
-                .match_hint()
-            {
-                c.format = Some(hint.to_owned());
-            }
-            let exact = c.series_name.as_deref().map(name_key).as_deref() == Some(want.as_str());
-            out.push((exact, c));
-        }
-        // Exact series-name matches first (GCD sorts by name, so
-        // "All-Star Batman" precedes "Batman"); stable otherwise.
-        out.sort_by_key(|(exact, _)| !*exact);
-        Ok(out.into_iter().map(|(_, c)| c).take(limit).collect())
+        out.truncate(limit);
+        Ok(out)
     }
 
-    /// Variant covers of a base issue. GCD models each variant as its own
-    /// issue (`variant_of` → base), listed in the series index under the
-    /// same number; up to [`VARIANT_DETAIL_CAP`] siblings are fetched
-    /// (bracketed descriptors first) and kept when their `variant_of`
-    /// points back at `base_id`. Skipped below [`VARIANT_BUDGET_FLOOR`].
-    /// Best-effort: any failure (quota, 404) just yields fewer variants.
-    async fn collect_variants(
+    /// Exact barcode lookup (`/issues/?barcode=`), for an issue whose series
+    /// isn't matched yet. A variant's barcode leads to its base issue, the
+    /// record Folio links. A hit under another number is a mis-tagged file
+    /// and is ignored; what is left is scored like any other candidate.
+    async fn search_issue_barcode(
+        &self,
+        barcodes: &[String],
+        wanted: &str,
+    ) -> ProviderResult<Vec<IssueCandidate>> {
+        for code in barcodes.iter().take(BARCODE_CAP) {
+            let query = [("barcode", code.clone())];
+            let body = self.v2(&["issues"], &query).await?;
+            let mut out: Vec<IssueCandidate> = Vec::new();
+            for hit in result_items(&body) {
+                let (Some(sid), Some(number)) = (
+                    related_id(hit, &["series"], "series"),
+                    str_field(hit, &["number"]),
+                ) else {
+                    continue;
+                };
+                if row_number_key(hit) != wanted {
+                    continue;
+                }
+                let Some(base) = variant_parent_id(hit).or_else(|| entity_id(hit, "issue")) else {
+                    continue;
+                };
+                let rows = self.rows_for_number(&sid, &number).await?;
+                let summary = self.series_summary(&sid).await.unwrap_or_default();
+                out.extend(
+                    rows_to_candidates(&rows, &sid, &summary)
+                        .into_iter()
+                        .filter(|c| c.external_id == base),
+                );
+            }
+            if !out.is_empty() {
+                return Ok(out);
+            }
+        }
+        Ok(Vec::new())
+    }
+
+    /// v1's `series/name/{name}/issue/{number}/[year/{year}/]` lookup, the
+    /// one cross-series number search GCD offers. Its rows carry no cover,
+    /// so the best few are re-read from v2.
+    async fn search_issue_v1(
+        &self,
+        q: &str,
+        want: &str,
+        number: &str,
+        cover_year: Option<i32>,
+    ) -> ProviderResult<Vec<IssueCandidate>> {
+        let year = cover_year.map(|y| y.to_string());
+        // The year is GCD's key date, often a month off the local value
+        // around New Year; widen rather than report nothing.
+        let mut routes: Vec<Vec<&str>> = Vec::new();
+        if let Some(y) = year.as_deref() {
+            routes.push(vec!["series", "name", q, "issue", number, "year", y]);
+        }
+        routes.push(vec!["series", "name", q, "issue", number]);
+        let mut found: Vec<(bool, IssueCandidate)> = Vec::new();
+        for route in routes {
+            let body = match self.v1(&route).await {
+                Ok(b) => b,
+                Err(e @ ProviderError::QuotaExceeded { .. }) => return Err(e),
+                Err(e) => {
+                    tracing::debug!(error = %e, "gcd: v1 issue lookup unavailable");
+                    break;
+                }
+            };
+            for item in result_items(&body) {
+                if variant_parent_id(item).is_some() {
+                    continue;
+                }
+                let Some(c) = issue_list_to_candidate(item) else {
+                    continue;
+                };
+                if found.iter().any(|(_, x)| x.external_id == c.external_id) {
+                    continue;
+                }
+                let exact = c.series_name.as_deref().map(name_key).as_deref() == Some(want);
+                found.push((exact, c));
+            }
+            if !found.is_empty() {
+                break;
+            }
+        }
+        // Exact series names first (v1 sorts by name, so "All-Star Batman"
+        // precedes "Batman"); stable otherwise.
+        found.sort_by_key(|(exact, _)| !*exact);
+        let mut out: Vec<IssueCandidate> = found.into_iter().map(|(_, c)| c).collect();
+        for c in out.iter_mut().take(BROAD_SERIES_CAP) {
+            let Some(sid) = c.series_external_id.clone() else {
+                continue;
+            };
+            match self.rows_for_number(&sid, number).await {
+                Ok(rows) => {
+                    let summary = self.series_summary(&sid).await.unwrap_or_default();
+                    if let Some(full) = rows_to_candidates(&rows, &sid, &summary)
+                        .into_iter()
+                        .find(|x| x.external_id == c.external_id)
+                    {
+                        *c = full;
+                    }
+                }
+                // Coverless candidates still match on text.
+                Err(ProviderError::QuotaExceeded { .. }) => break,
+                Err(e) => {
+                    tracing::debug!(series_id = %sid, error = %e, "gcd: cover lookup failed");
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Cover of a series' first issue, for the compare screen and the cover
+    /// match (GCD has no cover on the series itself). Cached; `None` when
+    /// the series has none or the budget is low.
+    async fn series_cover(&self, series_id: &str) -> Option<String> {
+        let key = format!("metadata:gcd:v2:series_cover:{series_id}");
+        if let Some(url) = self.cache_get::<String>(&key).await {
+            return non_empty(&url);
+        }
+        if !self.has_budget(EXTRAS_BUDGET_FLOOR).await {
+            return None;
+        }
+        let query = [
+            ("series", series_id.to_owned()),
+            ("variant_of", "false".to_owned()),
+            ("page_size", "1".to_owned()),
+        ];
+        let body = self.v2(&["issues"], &query).await.ok()?;
+        let url = result_items(&body).first().and_then(|r| cover_url(r));
+        self.cache_put(&key, &url.clone().unwrap_or_default(), INDEX_TTL_SECS)
+            .await;
+        url
+    }
+
+    /// Everything GCD publishes about an issue. The detail is one request;
+    /// the series summary, variants, story records, v1 annotations and
+    /// reprints are extras. The flag is `false` when an extra was skipped
+    /// or failed (see [`Self::finish_detail`]).
+    async fn issue_metadata(&self, v: &Value, requested_id: &str) -> (GenericMetadata, bool) {
+        let mut m = issue_detail_metadata(v, requested_id);
+        let mut complete = true;
+        let id = m
+            .source_external_id
+            .clone()
+            .unwrap_or_else(|| requested_id.to_owned());
+        if let Some(series_id) = m.series_external_id.clone() {
+            match self.series_summary(&series_id).await {
+                Some(summary) => apply_series_summary(&mut m, v, &summary),
+                None => complete = false,
+            }
+            if variant_parent_id(v).is_none() {
+                match self.variants_of(&series_id, &id, v).await {
+                    Some(variants) => m.variants = variants,
+                    None => complete = false,
+                }
+            }
+        }
+        if !self.has_budget(EXTRAS_BUDGET_FLOOR).await {
+            tracing::debug!(issue_id = %id, "gcd: budget low; skipping issue extras");
+            return (m, false);
+        }
+        let all = stories(v);
+        let mut comic: Vec<&Value> = all.iter().copied().filter(|s| is_comic_story(s)).collect();
+        if !comic.is_empty() || !m.credits.is_empty() {
+            match self.v1(&["issue", &id]).await {
+                Ok(old) => fold_v1_annotations(&mut m, &old),
+                Err(ProviderError::NotFound(msg)) => {
+                    // v2 just returned this record, so v1 not having it
+                    // means v1 is going away. Not worth a refetch.
+                    tracing::debug!(issue_id = %id, msg, "gcd: v1 has no annotations");
+                    self.cache_put(V1_PAUSED_KEY, &true, V1_RETIRED_SECS).await;
+                }
+                Err(_) => complete = false,
+            }
+        }
+        let collected = m.format.as_deref().is_some_and(is_collected_label);
+        comic.sort_by_key(|s| std::cmp::Reverse(story_pages(s)));
+        let cap = if collected { 1 } else { STORY_DETAIL_CAP };
+        for story in comic.into_iter().take(cap) {
+            let Some(story_id) = entity_id(story, "story") else {
+                continue;
+            };
+            match self.v2(&["stories", &story_id], &[]).await {
+                Ok(s) => fold_story_detail(&mut m, &s),
+                Err(e) => {
+                    complete = false;
+                    if matches!(e, ProviderError::QuotaExceeded { .. }) {
+                        break;
+                    }
+                }
+            }
+        }
+        // A collection's contents are spread over all of its stories; ask
+        // for them in one request.
+        if collected {
+            let query = [
+                ("target_issue", id.clone()),
+                ("page_size", MAX_PAGE_SIZE.to_string()),
+            ];
+            match self.v2(&["reprints"], &query).await {
+                Ok(body) => {
+                    for r in result_items(&body) {
+                        push_reprint(&mut m, r);
+                    }
+                }
+                Err(_) => complete = false,
+            }
+        }
+        (m, complete)
+    }
+
+    /// Variant covers of a base issue: GCD models each variant as its own
+    /// issue (`variant_of` → base) under the same number, so the number
+    /// lookup already lists them all. `None` when they couldn't be read.
+    async fn variants_of(
         &self,
         series_id: &str,
         base_id: &str,
-        number: &str,
-    ) -> Vec<VariantCoverCandidate> {
-        let mut redis = self.inner.redis.clone();
-        match rate_limit::snapshot(&mut redis, &self.inner.hour_bucket).await {
-            Ok((remaining, _)) if remaining >= VARIANT_BUDGET_FLOOR => {}
-            _ => {
-                tracing::debug!(
-                    base_id,
-                    "gcd: hourly budget low; skipping variant collection"
-                );
-                return Vec::new();
+        base: &Value,
+    ) -> Option<Vec<VariantCoverCandidate>> {
+        let number = str_field(base, &["number"])?;
+        let cached = self
+            .cache_get::<Vec<Value>>(&number_rows_key(series_id, &number))
+            .await;
+        let rows = match cached {
+            Some(rows) => rows,
+            None if self.has_budget(EXTRAS_BUDGET_FLOOR).await => {
+                self.rows_for_number(series_id, &number).await.ok()?
             }
-        }
-        let Ok(index) = self.series_index(series_id).await else {
-            return Vec::new();
+            None => return None,
         };
-        let key = issue_number_key(number);
-        let mut siblings: Vec<&IndexEntry> = index
-            .iter()
-            .filter(|e| e.id != base_id && !key.is_empty() && issue_number_key(&e.number) == key)
-            .collect();
-        siblings.sort_by_key(|e| !has_variant_bracket(&e.descriptor));
-        let mut out = Vec::new();
-        for e in siblings.into_iter().take(VARIANT_DETAIL_CAP) {
-            match self.get_json(&["issue", &e.id]).await {
-                Ok(v) => {
-                    if variant_parent_id(&v).as_deref() == Some(base_id) {
-                        out.push(variant_candidate(&v, &e.id));
-                    }
-                }
-                Err(ProviderError::QuotaExceeded { .. }) => break,
-                Err(err) => {
-                    tracing::debug!(issue_id = %e.id, error = %err, "gcd: variant detail failed; skipping");
-                }
-            }
-        }
-        out
+        Some(
+            rows.iter()
+                .filter(|r| variant_parent_id(r).as_deref() == Some(base_id))
+                .filter_map(|r| Some(variant_candidate(r, &entity_id(r, "issue")?)))
+                .collect(),
+        )
     }
 
-    async fn issue_detail_to_metadata(&self, v: &Value, requested_id: &str) -> GenericMetadata {
-        let mut m = issue_detail_metadata(v, requested_id);
-        if let Some(series_id) = m.series_external_id.clone() {
-            if let Some(summary) = self.series_summary(&series_id).await {
-                apply_series_summary(&mut m, v, &summary);
-            }
-            if variant_parent_id(v).is_none()
-                && let (Some(id), Some(number)) =
-                    (m.source_external_id.clone(), m.issue_number.clone())
-            {
-                m.variants = self.collect_variants(&series_id, &id, &number).await;
+    /// Series GCD records as continuing this one's numbering, or continued
+    /// by it (`/series-bonds/`). `None` when they couldn't be read.
+    async fn series_bonds(&self, series_id: &str) -> Option<Vec<ProviderSeriesRef>> {
+        if !self.has_budget(EXTRAS_BUDGET_FLOOR).await {
+            return None;
+        }
+        let mut out: Vec<ProviderSeriesRef> = Vec::new();
+        for (side, other, kind) in [
+            ("origin", "target", RelationshipKind::ContinuedBy),
+            ("target", "origin", RelationshipKind::Continues),
+        ] {
+            let query = [
+                (side, series_id.to_owned()),
+                ("page_size", MAX_PAGE_SIZE.to_string()),
+            ];
+            let body = self.v2(&["series-bonds"], &query).await.ok()?;
+            for bond in result_items(&body) {
+                if let Some(r) = bond_to_ref(bond, other, kind)
+                    && r.id != series_id
+                    && !out.iter().any(|x| x.id == r.id)
+                {
+                    out.push(r);
+                }
             }
         }
-        m
+        Some(out)
     }
+}
+
+/// GCD's two API generations. They are throttled separately upstream; both
+/// count against Folio's own buckets.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ApiVersion {
+    V1,
+    V2,
+}
+
+/// Redis flag: leave v1 alone until it expires.
+const V1_PAUSED_KEY: &str = "metadata:gcd:v1_paused";
+
+fn full_key(entity: &str, id: &str) -> String {
+    format!("metadata:gcd:v2:full:{entity}:{id}")
+}
+
+fn number_rows_key(series_id: &str, number: &str) -> String {
+    format!("metadata:gcd:v2:number:{series_id}:{number}")
+}
+
+fn listing_key(series_id: &str, page: u32) -> String {
+    format!("metadata:gcd:v2:listing:{series_id}:{page}")
+}
+
+/// One base issue of a series, as listed.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+struct ListedIssue {
+    id: String,
+    /// The number exactly as GCD stores it (`"42 (471)"`), which is what
+    /// the `number` filter matches.
+    number: String,
+    /// The descriptor carries a `[label]`.
+    labelled: bool,
+    cover_date: Option<NaiveDate>,
+    year_only: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct ListingPage {
+    issues: Vec<ListedIssue>,
+    more: bool,
+}
+
+impl ListedIssue {
+    fn from_value(v: &Value) -> Option<Self> {
+        let descriptor = str_field(v, &["descriptor"]);
+        let (cover_date, year_only) = listing_cover_date(v);
+        Some(Self {
+            id: entity_id(v, "issue")?,
+            number: str_field(v, &["number"]).or_else(|| descriptor.clone())?,
+            labelled: descriptor.as_deref().is_some_and(has_variant_bracket),
+            cover_date,
+            year_only,
+        })
+    }
+}
+
+/// The stored forms of an issue number in a listing, first listed first.
+fn stored_numbers(listing: &[ListedIssue], wanted: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for e in listing {
+        if issue_number_key(&descriptor_number(&e.number)) == wanted && !out.contains(&e.number) {
+            out.push(e.number.clone());
+        }
+    }
+    out
+}
+
+/// One series search result, reduced to what matching needs.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+struct SeriesRow {
+    id: String,
+    name: String,
+    year_began: Option<i32>,
+    year_ended: Option<i32>,
+    publisher: Option<String>,
+    publishing_format: Option<String>,
+    binding: Option<String>,
+    language: Option<String>,
+    issue_count: Option<i32>,
+}
+
+impl SeriesRow {
+    fn from_value(v: &Value) -> Option<Self> {
+        let s = summary_from_series(v);
+        Some(Self {
+            id: entity_id(v, "series")?,
+            name: s.name?,
+            year_began: s.year_began,
+            year_ended: int_field(v, &["year_ended", "year_end"]).map(|n| n as i32),
+            publisher: s.publisher,
+            publishing_format: s.publishing_format,
+            binding: s.binding,
+            language: s.language,
+            issue_count: int_field(v, &["issue_count", "count_of_issues"]).map(|n| n as i32),
+        })
+    }
+
+    fn summary(&self) -> SeriesSummary {
+        SeriesSummary {
+            name: Some(self.name.clone()),
+            year_began: self.year_began,
+            publisher: self.publisher.clone(),
+            publishing_format: self.publishing_format.clone(),
+            binding: self.binding.clone(),
+            language: self.language.clone(),
+        }
+    }
+
+    fn format(&self) -> GcdFormat {
+        gcd_format(self.publishing_format.as_deref(), self.binding.as_deref())
+    }
+
+    /// Whether the series was running around `year`. One year of slack
+    /// either way: cover dates run ahead of sale dates.
+    fn may_hold_year(&self, year: i32) -> bool {
+        self.year_began.is_none_or(|b| b <= year + 1)
+            && self.year_ended.is_none_or(|e| e >= year - 1)
+    }
+
+    /// Distance of the start year from a wanted one; `0` when there is none
+    /// to compare with, so it doesn't disturb the later sort keys.
+    fn year_distance(&self, year: Option<i32>) -> i32 {
+        match (year, self.year_began) {
+            (Some(y), Some(b)) => (y - b).abs(),
+            (Some(_), None) => i32::MAX,
+            (None, _) => 0,
+        }
+    }
+
+    fn candidate(&self) -> SeriesCandidate {
+        SeriesCandidate {
+            source: Source::Gcd,
+            external_url: canonical_url(Source::Gcd, "series", &self.id),
+            external_id: self.id.clone(),
+            name: self.name.clone(),
+            year: self.year_began,
+            publisher: self.publisher.clone(),
+            issue_count: self.issue_count,
+            cover_image_url: None,
+            deck: None,
+            alternate_cover_urls: Vec::new(),
+            // WP-5.6: GCD's own publishing format (TPB vs ongoing) beats
+            // the name heuristic.
+            format: self
+                .format()
+                .match_hint()
+                .or_else(|| crate::metadata::title_norm::infer_format_from_title(&self.name, None))
+                .map(str::to_owned),
+        }
+    }
+}
+
+/// A `Format` label [`gcd_format`] gives a book that collects other issues.
+fn is_collected_label(format: &str) -> bool {
+    crate::metadata::title_norm::classify_format(format)
+        == Some(crate::metadata::title_norm::FormatClass::Collected)
+}
+
+fn row_number_key(row: &Value) -> String {
+    issue_number_of(row)
+        .map(|n| issue_number_key(&n))
+        .unwrap_or_default()
+}
+
+/// The rows of one number lookup → a candidate per base issue, its
+/// variants' covers as alternates.
+fn rows_to_candidates(
+    rows: &[Value],
+    series_id: &str,
+    summary: &SeriesSummary,
+) -> Vec<IssueCandidate> {
+    rows.iter()
+        .filter(|r| variant_parent_id(r).is_none())
+        .filter_map(|r| {
+            let mut c = issue_list_to_candidate(r)?;
+            c.series_external_id = Some(series_id.to_owned());
+            c.series_name = summary.name.clone().or(c.series_name);
+            c.series_year = summary.year_began.or(c.series_year);
+            if let Some(hint) = gcd_format(
+                summary.publishing_format.as_deref(),
+                summary.binding.as_deref(),
+            )
+            .match_hint()
+            {
+                c.format = Some(hint.to_owned());
+            }
+            for v in rows {
+                if variant_parent_id(v).as_deref() == Some(c.external_id.as_str())
+                    && let Some(url) = cover_url(v)
+                    // A variant without a scan of its own repeats the base's.
+                    && !c
+                        .cover_image_url
+                        .iter()
+                        .chain(&c.alternate_cover_urls)
+                        .any(|u| stable_url(u) == stable_url(&url))
+                {
+                    c.alternate_cover_urls.push(url);
+                }
+            }
+            Some(c)
+        })
+        .collect()
+}
+
+/// `{origin, target, bond_type}` → the series on the `other` side.
+fn bond_to_ref(bond: &Value, other: &str, kind: RelationshipKind) -> Option<ProviderSeriesRef> {
+    let s = bond.get(other).filter(|s| s.is_object())?;
+    let id = entity_id(s, "series")?;
+    let name = str_field(s, SERIES_NAME_KEYS)?;
+    let year = int_field(s, YEAR_BEGAN_KEYS).map(|y| y as i32);
+    // Every bond type GCD defines today is a "… numbering continues".
+    let continues = bond
+        .get("bond_type")
+        .and_then(|t| str_field(t, &["name"]))
+        .is_some_and(|t| t.contains("continue"));
+    Some(ProviderSeriesRef {
+        source: Source::Gcd,
+        url: canonical_url(Source::Gcd, "series", &id),
+        id,
+        label: match year {
+            Some(y) => format!("{name} ({y})"),
+            None => name.clone(),
+        },
+        name,
+        year,
+        kind: continues.then_some(kind),
+    })
+}
+
+/// Fold what only v1 publishes into a v2 mapping: `editing` annotations
+/// (v2 lists "Dan Buckley" without saying "publisher") and the
+/// character text GCD renders with first-appearance and death notes and
+/// with the characters indexers entered as records rather than text.
+fn fold_v1_annotations(m: &mut GenericMetadata, v1: &Value) {
+    if let Some(raw) = str_field(v1, &["editing"]) {
+        let staff: Vec<String> = parse_credit_names(&raw)
+            .into_iter()
+            .filter(|(_, notes)| !is_editor_note(notes))
+            .map(|(name, _)| name)
+            .collect();
+        m.credits.retain(|c| {
+            c.role != "Editor" || !staff.iter().any(|n| n.eq_ignore_ascii_case(&c.name))
+        });
+    }
+    let old = issue_detail_metadata(v1, "");
+    if old.characters.len() + old.teams.len() >= m.characters.len() + m.teams.len() {
+        m.characters = old.characters;
+        m.teams = old.teams;
+    }
+}
+
+/// Fold a v2 story record: GCD ids for its creators and characters,
+/// characters the text didn't name, and what the story reprints.
+fn fold_story_detail(m: &mut GenericMetadata, story: &Value) {
+    let list = |key: &str| {
+        story
+            .get(key)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+    };
+    for credit in list("credits") {
+        let Some(creator) = credit.get("creator") else {
+            continue;
+        };
+        let (Some(id), Some(raw)) = (entity_id(creator, "creator"), str_field(creator, &["name"]))
+        else {
+            continue;
+        };
+        let Some((name, _)) = parse_credit_names(&raw).into_iter().next() else {
+            continue;
+        };
+        for c in m
+            .credits
+            .iter_mut()
+            .filter(|c| c.name.eq_ignore_ascii_case(&name) && c.identifiers.is_empty())
+        {
+            c.identifiers.push(Identifier::with_canonical_url(
+                Source::Gcd,
+                id.clone(),
+                "person",
+            ));
+        }
+    }
+    for entry in list("characters") {
+        let Some(character) = entry.get("character") else {
+            continue;
+        };
+        let (Some(id), Some(name)) = (
+            entity_id(character, "character"),
+            str_field(character, &["name"]),
+        ) else {
+            continue;
+        };
+        if m.teams.iter().any(|t| t.name.eq_ignore_ascii_case(&name)) {
+            continue;
+        }
+        upsert_entity(&mut m.characters, name.clone(), false, false);
+        if let Some(e) = m
+            .characters
+            .iter_mut()
+            .find(|e| e.name.eq_ignore_ascii_case(&name))
+            && e.identifiers.is_empty()
+        {
+            e.identifiers
+                .push(Identifier::with_canonical_url(Source::Gcd, id, "character"));
+        }
+    }
+    for r in list("reprint_origins") {
+        push_reprint(m, &r);
+    }
+}
+
+/// A `/reprints/` row whose target is this issue → what it reprints.
+fn push_reprint(m: &mut GenericMetadata, row: &Value) {
+    let Some(origin) = row.get("origin_issue").filter(|o| o.is_object()) else {
+        return;
+    };
+    let (Some(id), Some(series)) = (
+        entity_id(origin, "issue"),
+        str_field(origin, &["series_name"]),
+    ) else {
+        return;
+    };
+    if m.source_external_id.as_deref() == Some(id.as_str())
+        || m.reprints
+            .iter()
+            .any(|r| r.identifiers.iter().any(|i| i.id == id))
+    {
+        return;
+    }
+    let number = str_field(origin, &["descriptor"])
+        .map(|d| descriptor_number(&d))
+        .filter(|n| !n.is_empty());
+    m.reprints.push(ReprintCandidate {
+        label: match number {
+            Some(n) => format!("{series} #{n}"),
+            None => series,
+        },
+        identifiers: vec![Identifier::with_canonical_url(Source::Gcd, id, "issue")],
+    });
 }
 
 // ───────── tolerant field access ─────────
@@ -1019,13 +1486,24 @@ fn non_empty(s: &str) -> Option<String> {
 }
 
 /// First non-empty string among `keys`; numbers are stringified so a
-/// field re-typed from `"1"` to `1` still reads.
+/// field re-typed from `"1"` to `1` still reads. v2 sends names as
+/// `{id, name}` and lists as arrays: an object reads as its `name`, an
+/// array as its items joined with GCD's own `"; "`.
 pub(crate) fn str_field(v: &Value, keys: &[&str]) -> Option<String> {
-    keys.iter().find_map(|k| match v.get(*k)? {
+    keys.iter().find_map(|k| text_of(v.get(*k)?))
+}
+
+fn text_of(v: &Value) -> Option<String> {
+    match v {
         Value::String(s) => non_empty(s),
         Value::Number(n) => Some(n.to_string()),
+        Value::Object(o) => o.get("name").and_then(Value::as_str).and_then(non_empty),
+        Value::Array(a) => {
+            let items: Vec<String> = a.iter().filter_map(text_of).collect();
+            (!items.is_empty()).then(|| items.join("; "))
+        }
         _ => None,
-    })
+    }
 }
 
 /// First integer among `keys`; numeric strings (`"1961"`, `"36.000"`)
@@ -1125,7 +1603,33 @@ pub(crate) fn split_series_display(raw: &str) -> (String, Option<i32>) {
     (t.to_owned(), None)
 }
 
-/// The search term to send for `name`. GCD's name filter is a plain
+/// The titles to search v2 for, in order, until one finds the exact
+/// series. GCD drops or keeps a leading article case by case ("Flash" but
+/// "The Boys"), and mostly spaces out a slash ("Batman / Superman") where
+/// a folder name doesn't.
+fn search_terms(name: &str) -> Vec<String> {
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    let fragment = search_name(&name);
+    let mut out: Vec<String> = Vec::new();
+    if name.contains(['/', '\\']) {
+        let parts: Vec<&str> = name
+            .split(['/', '\\'])
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
+            .collect();
+        out.push(parts.join(" / "));
+        out.push(parts.join("/"));
+        out.push(fragment);
+    } else {
+        out.push(fragment);
+        out.push(name);
+    }
+    let mut seen = HashSet::new();
+    out.retain(|t| !t.is_empty() && seen.insert(t.to_lowercase()));
+    out
+}
+
+/// The v1 search term for `name`. v1's name filter is a plain
 /// `icontains`, so the term must be a *substring* of the series name as
 /// GCD spells it:
 ///
@@ -1245,67 +1749,6 @@ fn issue_number_key(raw: &str) -> String {
     canonical_issue_number(raw).to_ascii_lowercase()
 }
 
-/// Issue index of a series payload, pairing `active_issues[i]` with
-/// `issue_descriptors[i]`. When the descriptor list is absent or
-/// misaligned, entries still come back with an empty number (they just
-/// never match).
-pub(crate) fn series_index_entries(series: &Value) -> Vec<IndexEntry> {
-    let urls: Vec<&Value> = match pick(series, &["active_issues", "issues"]) {
-        Some(Value::Array(a)) => a.iter().collect(),
-        _ => Vec::new(),
-    };
-    let descriptors: Vec<String> = match pick(series, &["issue_descriptors", "descriptors"]) {
-        Some(Value::Array(a)) => a
-            .iter()
-            .map(|d| d.as_str().unwrap_or_default().trim().to_owned())
-            .collect(),
-        _ => Vec::new(),
-    };
-    let aligned = descriptors.len() == urls.len();
-    urls.iter()
-        .enumerate()
-        .filter_map(|(i, u)| {
-            let id = match u {
-                Value::String(s) => id_from_url(s, "issue"),
-                Value::Number(n) => Some(n.to_string()),
-                obj @ Value::Object(_) => entity_id(obj, "issue"),
-                _ => None,
-            }?;
-            let descriptor = match u {
-                obj @ Value::Object(_) => str_field(obj, &["descriptor", "number"]),
-                _ => None,
-            }
-            .or_else(|| aligned.then(|| descriptors[i].clone()))
-            .unwrap_or_default();
-            Some(IndexEntry {
-                id,
-                number: descriptor_number(&descriptor),
-                descriptor,
-            })
-        })
-        .collect()
-}
-
-/// Position of `wanted` (an [`issue_number_key`]) among the series'
-/// distinct issue numbers, in index order. Variants repeat their base's
-/// number, so this approximates the issue's row in the overview (which
-/// lists one row per non-variant issue in the same sort order).
-fn distinct_number_position(index: &[IndexEntry], wanted: &str) -> Option<usize> {
-    let mut seen: HashSet<String> = HashSet::new();
-    let mut pos = 0usize;
-    for e in index {
-        let key = issue_number_key(&e.number);
-        if key.is_empty() || !seen.insert(key.clone()) {
-            continue;
-        }
-        if key == wanted {
-            return Some(pos);
-        }
-        pos += 1;
-    }
-    None
-}
-
 fn summary_from_series(v: &Value) -> SeriesSummary {
     let raw_name = str_field(v, SERIES_NAME_KEYS);
     let (name, display_year) = match raw_name.as_deref() {
@@ -1320,7 +1763,7 @@ fn summary_from_series(v: &Value) -> SeriesSummary {
         year_began: int_field(v, YEAR_BEGAN_KEYS)
             .map(|n| n as i32)
             .or(display_year),
-        publisher: None,
+        publisher: str_field(v, &["publisher"]).filter(|p| !p.contains("://")),
         publishing_format: str_field(v, PUBLISHING_FORMAT_KEYS),
         binding: str_field(v, &["binding"]),
         language: language_code(v),
@@ -1882,7 +2325,7 @@ pub(crate) fn parse_credit_names(raw: &str) -> Vec<(String, String)> {
         .into_iter()
         .filter_map(|tok| {
             let (name, notes) = strip_annotations(&tok);
-            let name = name.trim().to_owned();
+            let name = strip_studio(name.trim()).to_owned();
             if name.is_empty()
                 || name.starts_with('?')
                 || name.ends_with('?')
@@ -1894,6 +2337,19 @@ pub(crate) fn parse_credit_names(raw: &str) -> Vec<(String, String)> {
             Some((name, notes))
         })
         .collect()
+}
+
+/// `"VC's Joe Caramagna"` → `"Joe Caramagna"`: v2 names a letterer the
+/// way the book credits them, studio first.
+fn strip_studio(name: &str) -> &str {
+    match name.split_once(' ') {
+        Some((studio, person))
+            if (studio.ends_with("'s") || studio.ends_with("’s")) && person.contains(' ') =>
+        {
+            person.trim()
+        }
+        _ => name,
+    }
 }
 
 fn push_credit(out: &mut Vec<CreditCandidate>, name: String, role: &str) {
@@ -1975,6 +2431,13 @@ fn push_story_credits(out: &mut Vec<CreditCandidate>, story: &Value) {
     }
 }
 
+/// Whether an issue-level `editing` entry is an editor: no annotation, or
+/// one that says so.
+fn is_editor_note(notes: &str) -> bool {
+    let n = notes.trim();
+    n.is_empty() || n == "credited" || n.contains("editor")
+}
+
 /// Credits across the issue: issue-level editors + every comic story's
 /// script/pencils/inks/colors/letters/editing + the cover's
 /// pencils/inks as `CoverArtist`. Roles land in the ComicInfo
@@ -1984,9 +2447,9 @@ fn collect_credits(v: &Value) -> Vec<CreditCandidate> {
     // Issue-level `editing` mixes editors with production staff
     // ("Drew Gill (art director)", "Jim Valentino (publisher)"); keep
     // only plain or editor-annotated names.
-    if let Some(raw) = str_field(v, &["editing", "editor"]) {
+    if let Some(raw) = str_field(v, &["editing_credits", "editing", "editor"]) {
         for (name, notes) in parse_credit_names(&raw) {
-            if notes.trim().is_empty() || notes.contains("editor") {
+            if is_editor_note(&notes) {
                 push_credit(&mut out, name, "Editor");
             }
         }
@@ -2137,54 +2600,6 @@ fn dedup_ci(items: Vec<String>) -> Vec<String> {
 
 // ───────── mapping ─────────
 
-fn series_to_candidate(v: &Value) -> Option<SeriesCandidate> {
-    let external_id = entity_id(v, "series")?;
-    let raw_name = str_field(v, SERIES_NAME_KEYS).unwrap_or_default();
-    let (name, display_year) = split_series_display(&raw_name);
-    let year = int_field(v, YEAR_BEGAN_KEYS)
-        .map(|n| n as i32)
-        .or(display_year);
-    // Variants share the number of their parent; count distinct numbers.
-    let issue_count = match pick(v, &["issue_descriptors", "descriptors"]) {
-        Some(Value::Array(a)) => {
-            let set: HashSet<String> = a
-                .iter()
-                .filter_map(|d| d.as_str())
-                .map(descriptor_number)
-                .collect();
-            Some(set.len() as i32)
-        }
-        _ => int_field(v, &["issue_count", "count_of_issues"]).map(|n| n as i32),
-    };
-    // WP-5.6: GCD's own publishing format (TPB vs ongoing) beats the
-    // name heuristic.
-    let format = gcd_format(
-        str_field(v, PUBLISHING_FORMAT_KEYS).as_deref(),
-        str_field(v, &["binding"]).as_deref(),
-    )
-    .match_hint()
-    .or_else(|| crate::metadata::title_norm::infer_format_from_title(&name, None))
-    .map(str::to_owned);
-    let publisher = match pick(v, &["publisher"]) {
-        Some(Value::Object(o)) => o.get("name").and_then(|n| n.as_str()).and_then(non_empty),
-        Some(Value::String(s)) if !s.contains("://") => non_empty(s),
-        _ => None,
-    };
-    Some(SeriesCandidate {
-        source: Source::Gcd,
-        external_url: canonical_url(Source::Gcd, "series", &external_id),
-        external_id,
-        name,
-        year,
-        publisher,
-        issue_count,
-        cover_image_url: None,
-        deck: None,
-        alternate_cover_urls: Vec::new(),
-        format,
-    })
-}
-
 fn issue_number_of(v: &Value) -> Option<String> {
     // The overview's `number` repeats the descriptor's annotations
     // (`"42 (471)"`, `"500 [Director's Cut]"`), so it gets the same
@@ -2195,9 +2610,15 @@ fn issue_number_of(v: &Value) -> Option<String> {
         .filter(|n| !n.is_empty())
 }
 
+/// The series name on an issue record: v1's `series_name`, v2's inline
+/// `series` object (never v1's `series` hyperlink).
+fn issue_series_name(v: &Value) -> Option<String> {
+    str_field(v, &["series_name", "series"]).filter(|n| !n.contains("://"))
+}
+
 fn issue_list_to_candidate(v: &Value) -> Option<IssueCandidate> {
     let external_id = entity_id(v, "issue")?;
-    let (series_name, series_year) = match str_field(v, &["series_name"]) {
+    let (series_name, series_year) = match issue_series_name(v) {
         Some(raw) => {
             let (n, y) = split_series_display(&raw);
             (Some(n), y)
@@ -2218,57 +2639,8 @@ fn issue_list_to_candidate(v: &Value) -> Option<IssueCandidate> {
         series_name,
         series_year,
         series_external_id: related_id(v, &["series", "series_url"], "series"),
-        cover_image_url: None,
+        cover_image_url: cover_url(v),
         alternate_cover_urls: Vec::new(),
-    })
-}
-
-fn overview_row_number_key(row: &Value) -> String {
-    issue_number_of(row)
-        .map(|n| issue_number_key(&n))
-        .unwrap_or_default()
-}
-
-/// One `SeriesOverviewItem` → candidate. The row carries no series
-/// fields; they come from the (cached) summary.
-fn overview_row_to_candidate(
-    row: &Value,
-    series_id: &str,
-    summary: &SeriesSummary,
-) -> Option<IssueCandidate> {
-    let external_id = match pick(row, &["issue_id", "id"]) {
-        Some(Value::Number(n)) => Some(n.to_string()),
-        Some(Value::String(s)) if s.bytes().all(|b| b.is_ascii_digit()) && !s.is_empty() => {
-            Some(s.clone())
-        }
-        _ => entity_id(row, "issue"),
-    }?;
-    let story = pick(row, &["longest_story", "main_story", "story"]).filter(|s| s.is_object());
-    let format = gcd_format(
-        summary.publishing_format.as_deref(),
-        summary.binding.as_deref(),
-    )
-    .match_hint()
-    .or_else(|| {
-        summary
-            .name
-            .as_deref()
-            .and_then(|n| crate::metadata::title_norm::infer_format_from_title(n, None))
-    })
-    .map(str::to_owned);
-    Some(IssueCandidate {
-        source: Source::Gcd,
-        external_url: canonical_url(Source::Gcd, "issue", &external_id),
-        external_id,
-        issue_number: issue_number_of(row),
-        name: str_field(row, &["title"]).or_else(|| story.and_then(|s| str_field(s, &["title"]))),
-        cover_date: cover_date_of(row, false),
-        series_name: summary.name.clone(),
-        series_year: summary.year_began,
-        series_external_id: Some(series_id.to_owned()),
-        cover_image_url: cover_url(row),
-        alternate_cover_urls: Vec::new(),
-        format,
     })
 }
 
@@ -2278,31 +2650,6 @@ fn cover_url(v: &Value) -> Option<String> {
         obj @ Value::Object(_) => str_field(obj, &["url", "large", "medium"]),
         _ => None,
     }
-}
-
-fn issue_detail_to_candidate(v: &Value, requested_id: Option<&str>) -> Option<IssueCandidate> {
-    let mut c = match issue_list_to_candidate(v) {
-        Some(c) => c,
-        None => {
-            // A detail whose self-link was renamed away: fall back to the
-            // id we asked for.
-            let id = requested_id?.to_owned();
-            let mut patched = v.clone();
-            if let Value::Object(map) = &mut patched {
-                map.insert("id".into(), Value::String(id));
-            }
-            issue_list_to_candidate(&patched)?
-        }
-    };
-    c.name = c.name.or_else(|| {
-        let comic: Vec<&Value> = stories(v)
-            .into_iter()
-            .filter(|s| is_comic_story(s))
-            .collect();
-        main_story(&comic).and_then(|s| str_field(s, &["title"]))
-    });
-    c.cover_image_url = cover_url(v);
-    Some(c)
 }
 
 /// A variant issue detail → gallery row: label from `variant_name` (or
@@ -2343,7 +2690,7 @@ pub(crate) fn issue_detail_metadata(v: &Value, requested_id: &str) -> GenericMet
     {
         identifiers.push(id);
     }
-    let (series_name, series_year) = match str_field(v, &["series_name"]) {
+    let (series_name, series_year) = match issue_series_name(v) {
         Some(raw) => {
             let (n, y) = split_series_display(&raw);
             (Some(n), y)
@@ -2470,7 +2817,7 @@ pub(crate) fn apply_series_summary(m: &mut GenericMetadata, v: &Value, summary: 
         .publisher
         .clone()
         .or_else(|| str_field(v, &["indicia_publisher"]));
-    m.imprint = str_field(v, &["brand_emblem", "brand"])
+    m.imprint = str_field(v, &["brand_emblems", "brand_emblem", "brand"])
         .and_then(|b| imprint_from_brand(&b, m.publisher.as_deref()));
     m.language_code = summary.language.clone();
     let f = gcd_format(
@@ -2481,12 +2828,8 @@ pub(crate) fn apply_series_summary(m: &mut GenericMetadata, v: &Value, summary: 
     m.format = f.format.map(str::to_owned);
 }
 
-/// Pure series-detail mapping. `publisher` is resolved by the caller.
-pub(crate) fn series_detail_metadata(
-    v: &Value,
-    requested_id: &str,
-    publisher: Option<String>,
-) -> GenericMetadata {
+/// Pure series-detail mapping.
+pub(crate) fn series_detail_metadata(v: &Value, requested_id: &str) -> GenericMetadata {
     let external_id = entity_id(v, "series").unwrap_or_else(|| requested_id.to_owned());
     let summary = summary_from_series(v);
     let f = gcd_format(
@@ -2499,7 +2842,7 @@ pub(crate) fn series_detail_metadata(
         format: f.format.map(str::to_owned),
         year_began: summary.year_began,
         year_end: int_field(v, &["year_ended", "year_end"]).map(|n| n as i32),
-        publisher,
+        publisher: summary.publisher,
         notes: str_field(v, &["notes"]),
         language_code: summary.language,
         identifiers: vec![Identifier::with_canonical_url(
@@ -2515,6 +2858,168 @@ pub(crate) fn series_detail_metadata(
     }
 }
 
+// ───────── entity records (profiles) ─────────
+
+/// The record kinds [`GcdClient::fetch_entity`] reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GcdEntityKind {
+    Creator,
+    Character,
+    /// A team.
+    Group,
+}
+
+impl GcdEntityKind {
+    fn route(self) -> &'static str {
+        match self {
+            Self::Creator => "creators",
+            Self::Character => "characters",
+            Self::Group => "groups",
+        }
+    }
+}
+
+/// A GCD creator, character or group, for the entity profile pages.
+/// Fields a kind doesn't carry stay empty.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GcdEntityRecord {
+    pub id: String,
+    pub name: String,
+    /// Creator biography, character / group description.
+    pub description: Option<String>,
+    /// Other names the record is indexed under.
+    pub aliases: Vec<String>,
+    /// As precise as GCD has it: `"1917-08-28"`, `"1917-08"`, `"1917"`.
+    pub born: Option<String>,
+    pub died: Option<String>,
+    pub country: Option<String>,
+    pub awards: Vec<String>,
+    /// Groups a character belongs to.
+    pub teams: Vec<String>,
+    /// Characters in a group.
+    pub members: Vec<String>,
+    pub universe: Option<String>,
+    pub first_published: Option<i32>,
+}
+
+impl GcdClient {
+    /// One creator / character / group record, by GCD id.
+    pub async fn fetch_entity(
+        &self,
+        kind: GcdEntityKind,
+        id: &str,
+    ) -> ProviderResult<GcdEntityRecord> {
+        let v = self.v2(&[kind.route(), id], &[]).await?;
+        entity_record(&v, id)
+            .ok_or_else(|| ProviderError::InvalidResponse("GCD record has no name".into()))
+    }
+}
+
+fn entity_record(v: &Value, requested_id: &str) -> Option<GcdEntityRecord> {
+    let name = str_field(v, &["gcd_official_name", "name"])?;
+    let names = |key: &str| -> Vec<String> {
+        let list = v.get(key).and_then(Value::as_array);
+        dedup_ci(list.into_iter().flatten().filter_map(text_of).collect())
+    };
+    let date = |key: &str| {
+        let d = v.get(key)?;
+        // "?" marks an uncertain part; an uncertain date isn't shown.
+        str_field(d, &["value"]).filter(|s| !s.contains('?'))
+    };
+    let mut aliases = names("name_details");
+    aliases.retain(|a| !a.eq_ignore_ascii_case(&name));
+    let awards = v
+        .get("awards")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|a| {
+            // Most awards leave their own title as "[no name]".
+            let award = str_field(a, &["name"])
+                .filter(|n| !n.starts_with('['))
+                .or_else(|| str_field(a, &["award"]))?;
+            Some(match int_field(a, &["year"]) {
+                Some(y) if !award.contains(&y.to_string()) => format!("{award} ({y})"),
+                _ => award,
+            })
+        })
+        .collect();
+    Some(GcdEntityRecord {
+        id: requested_id.to_owned(),
+        description: str_field(v, &["bio", "description"]),
+        aliases,
+        born: date("birth_date"),
+        died: date("death_date"),
+        country: str_field(v, &["birth_country"]).map(|c| country_name(&c)),
+        awards: dedup_ci(awards),
+        teams: names("group_memberships"),
+        members: names("members"),
+        universe: str_field(v, &["universe"]),
+        first_published: int_field(v, &["year_first_published"])
+            .filter(|y| *y > 0)
+            .map(|y| y as i32),
+        name,
+    })
+}
+
+/// GCD's country code as the name the other providers use; a code outside
+/// the list is shown as it is.
+fn country_name(code: &str) -> String {
+    match code.to_ascii_lowercase().as_str() {
+        "ar" => "Argentina",
+        "au" => "Australia",
+        "at" => "Austria",
+        "be" => "Belgium",
+        "br" => "Brazil",
+        "ca" => "Canada",
+        "cl" => "Chile",
+        "cn" => "China",
+        "hr" => "Croatia",
+        "cu" => "Cuba",
+        "dk" => "Denmark",
+        "fi" => "Finland",
+        "fr" => "France",
+        "de" => "Germany",
+        "gr" => "Greece",
+        "hu" => "Hungary",
+        "in" => "India",
+        "ie" => "Ireland",
+        "il" => "Israel",
+        "it" => "Italy",
+        "jp" => "Japan",
+        "mx" => "Mexico",
+        "nl" => "Netherlands",
+        "nz" => "New Zealand",
+        "no" => "Norway",
+        "ph" => "Philippines",
+        "pl" => "Poland",
+        "pt" => "Portugal",
+        "ru" => "Russia",
+        "rs" => "Serbia",
+        "za" => "South Africa",
+        "kr" => "South Korea",
+        "es" => "Spain",
+        "se" => "Sweden",
+        "ch" => "Switzerland",
+        "tr" => "Turkey",
+        "uk" | "gb" => "United Kingdom",
+        "us" => "United States",
+        "uy" => "Uruguay",
+        _ => return code.to_ascii_uppercase(),
+    }
+    .to_owned()
+}
+
+/// The body of an unconditional detail fetch.
+fn fresh_payload(f: ConditionalFetch) -> ProviderResult<GenericMetadata> {
+    match f {
+        ConditionalFetch::Fresh { payload, .. } => Ok(*payload),
+        ConditionalFetch::NotModified => Err(ProviderError::InvalidResponse(
+            "GCD answered 304 to an unconditional request".into(),
+        )),
+    }
+}
+
 // ───────── Trait impl ─────────
 
 #[async_trait]
@@ -2524,12 +3029,14 @@ impl MetadataProvider for GcdClient {
     }
 
     async fn health_check(&self) -> ProviderResult<QuotaSnapshot> {
-        // A no-match name search: exercises Basic auth (DRF rejects bad
-        // credentials with 401/403 even on read-only routes) and the
-        // envelope parse without pulling a payload.
-        let _ = self
-            .get_json(&["series", "name", "__folio_health_check__"])
-            .await?;
+        // A no-match name search: exercises Basic auth (GCD rejects bad
+        // credentials even on read-only routes) and the envelope parse
+        // without pulling a payload.
+        let query = [
+            ("name", "__folio_health_check__".to_owned()),
+            ("page_size", "1".to_owned()),
+        ];
+        let _ = self.v2(&["series"], &query).await?;
         self.quota().await
     }
 
@@ -2556,79 +3063,70 @@ impl MetadataProvider for GcdClient {
     }
 
     async fn search_series(&self, query: &SeriesQuery) -> ProviderResult<Vec<SeriesCandidate>> {
-        let name = query.name.trim();
-        let q = search_name(name);
-        if q.is_empty() {
+        let name = query.name.split_whitespace().collect::<Vec<_>>().join(" ");
+        let terms = search_terms(&name);
+        let Some(first) = terms.first() else {
             return Ok(Vec::new());
-        }
-        let limit = query.limit.clamp(1, 100) as usize;
-        let want = name_key(name);
-        let is_exact = move |item: &Value| {
-            str_field(item, SERIES_NAME_KEYS)
-                .map(|n| name_key(&split_series_display(&n).0) == want)
-                .unwrap_or(false)
         };
-        let has_exact = {
-            let is_exact = is_exact.clone();
-            move |items: &[Value]| items.iter().any(&is_exact)
-        };
-        // GCD's name search is a plain `icontains` sorted by name, so a
-        // common title ("Batman") can bury the exact run. The exact-year
-        // route narrows that to a handful; only when it has no exact-name
-        // hit does the name-only route run (an off-by-one local year,
-        // which `pre_filter_series` tolerates). Each route walks a second
-        // page only while no exact-name hit has turned up.
-        let mut items: Vec<Value> = Vec::new();
-        if let Some(year) = query.year {
-            let y = year.to_string();
-            items = self
-                .walk_pages(
-                    &["series", "name", &q, "year", &y],
-                    SEARCH_PAGE_CAP,
-                    &has_exact,
-                )
-                .await?;
+        let want = name_key(&name);
+        let has_exact = |rows: &[SeriesRow]| rows.iter().any(|r| name_key(&r.name) == want);
+        // A common title has dozens of namesakes, so ask with the start
+        // year first; only without an exact title there does the year-less
+        // search run (an off-by-one local year, which `pre_filter_series`
+        // tolerates). A slashed title is rare enough to go without.
+        let mut searches: Vec<(&str, Option<i32>)> = Vec::new();
+        if query.year.is_some() && !name.contains(['/', '\\']) {
+            searches.push((first, query.year));
         }
-        if !has_exact(&items) {
-            match self
-                .walk_pages(&["series", "name", &q], SEARCH_PAGE_CAP, &has_exact)
-                .await
-            {
-                Ok(more) => items.extend(more),
-                // Keep the year-route results when the widening fails.
-                Err(e) if !items.is_empty() => {
-                    tracing::debug!(error = %e, "gcd: name-only series search failed; keeping year results");
+        searches.extend(terms.iter().map(|t| (t.as_str(), None)));
+        let mut rows: Vec<SeriesRow> = Vec::new();
+        for (term, year) in searches {
+            match self.series_rows(term, year).await {
+                Ok(more) => {
+                    for r in more {
+                        if !rows.iter().any(|x| x.id == r.id) {
+                            rows.push(r);
+                        }
+                    }
+                }
+                // Keep the earlier results when the widening fails.
+                Err(e) if !rows.is_empty() => {
+                    tracing::debug!(error = %e, "gcd: wider series search failed; keeping results");
+                    break;
                 }
                 Err(e) => return Err(e),
             }
-        }
-        let mut ranked: Vec<(bool, SeriesCandidate, &Value)> = Vec::new();
-        for item in &items {
-            let Some(c) = series_to_candidate(item) else {
-                continue;
-            };
-            if ranked
-                .iter()
-                .any(|(_, x, _)| x.external_id == c.external_id)
-            {
-                continue;
+            if has_exact(&rows) {
+                break;
             }
-            ranked.push((is_exact(item), c, item));
         }
-        ranked.sort_by_key(|(exact, _, _)| !*exact);
-        ranked.truncate(limit);
-        let mut out = Vec::with_capacity(ranked.len());
-        for (_, mut c, item) in ranked {
-            // Free: the payload already carries the issue index.
-            self.cache_series_from_search(&c.external_id, item).await;
-            if c.publisher.is_none()
-                && let Some(pid) = related_id(item, &["publisher"], "publisher")
-            {
-                c.publisher = self.cached_publisher_name(&pid).await;
-            }
-            out.push(c);
+        let publisher = query.publisher.as_deref().map(name_key);
+        rows.sort_by_key(|r| {
+            (
+                name_key(&r.name) != want,
+                r.year_distance(query.year),
+                publisher.is_some() && r.publisher.as_deref().map(name_key) != publisher,
+                r.language.as_deref() != Some("en"),
+            )
+        });
+        rows.truncate(query.limit.clamp(1, 100) as usize);
+        let mut out = Vec::with_capacity(rows.len());
+        for r in rows {
+            // Free: the row already is the summary issue lookups need.
+            self.store_summary(&r.id, &r.summary()).await;
+            out.push(r.candidate());
         }
         Ok(out)
+    }
+
+    async fn fill_series_covers(&self, candidates: &mut [SeriesCandidate]) {
+        for c in candidates
+            .iter_mut()
+            .filter(|c| c.cover_image_url.is_none())
+            .take(SERIES_COVER_CAP)
+        {
+            c.cover_image_url = self.series_cover(&c.external_id).await;
+        }
     }
 
     async fn search_issue(&self, query: &IssueQuery) -> ProviderResult<Vec<IssueCandidate>> {
@@ -2648,19 +3146,48 @@ impl MetadataProvider for GcdClient {
             return Ok(Vec::new());
         };
         let limit = query.limit.clamp(1, 100) as usize;
-        self.search_issue_broad(name, &number, query.cover_year, limit)
-            .await
+        self.search_issue_broad(query, name, &number, limit).await
     }
 
     async fn fetch_series(&self, external_id: &str) -> ProviderResult<GenericMetadata> {
-        let v = self.get_json(&["series", external_id]).await?;
-        let summary = self.store_series_detail(external_id, &v).await;
-        Ok(series_detail_metadata(&v, external_id, summary.publisher))
+        fresh_payload(self.fetch_series_conditional(external_id, None).await?)
     }
 
     async fn fetch_issue(&self, external_id: &str) -> ProviderResult<GenericMetadata> {
-        let v = self.get_json(&["issue", external_id]).await?;
-        Ok(self.issue_detail_to_metadata(&v, external_id).await)
+        fresh_payload(self.fetch_issue_conditional(external_id, None).await?)
+    }
+
+    async fn fetch_series_conditional(
+        &self,
+        external_id: &str,
+        validators: Option<&Validators>,
+    ) -> ProviderResult<ConditionalFetch> {
+        let Some((v, validators)) = self.v2_detail("series", external_id, validators).await? else {
+            return Ok(ConditionalFetch::NotModified);
+        };
+        self.store_summary(external_id, &summary_from_series(&v))
+            .await;
+        let mut m = series_detail_metadata(&v, external_id);
+        let bonds = self.series_bonds(external_id).await;
+        let complete = bonds.is_some();
+        m.related_series = bonds.unwrap_or_default();
+        Ok(self
+            .finish_detail("series", external_id, m, validators, complete)
+            .await)
+    }
+
+    async fn fetch_issue_conditional(
+        &self,
+        external_id: &str,
+        validators: Option<&Validators>,
+    ) -> ProviderResult<ConditionalFetch> {
+        let Some((v, validators)) = self.v2_detail("issues", external_id, validators).await? else {
+            return Ok(ConditionalFetch::NotModified);
+        };
+        let (m, complete) = self.issue_metadata(&v, external_id).await;
+        Ok(self
+            .finish_detail("issues", external_id, m, validators, complete)
+            .await)
     }
 
     fn enumerates_series_issues(&self) -> bool {
@@ -2672,38 +3199,30 @@ impl MetadataProvider for GcdClient {
         series_external_id: &str,
         opts: &IssueListOpts,
     ) -> ProviderResult<ProviderSeriesIssues> {
-        self.list_issues_with_dates(series_external_id, opts).await
+        self.list_issues(series_external_id, opts).await
     }
 
     async fn list_series_issue_numbers(
         &self,
         series_external_id: &str,
     ) -> ProviderResult<Vec<String>> {
-        // The series index lists every active issue's descriptor — one
-        // request, or none when a search / series apply just cached it.
-        // (The paginated overview would cost ⌈n/50⌉.) Variants repeat
-        // their parent's number; dedupe.
-        let index = self.series_index(series_external_id).await?;
+        let (listing, _) = self
+            .series_listing(series_external_id, LIST_PAGE_CAP)
+            .await?;
         let mut seen = HashSet::new();
-        let mut numbers = Vec::new();
-        for e in index {
-            if e.number.is_empty() {
-                continue;
-            }
-            let canon = canonical_issue_number(&e.number);
-            if seen.insert(canon.clone()) {
-                numbers.push(canon);
-            }
-        }
-        Ok(numbers)
+        Ok(listing
+            .iter()
+            .map(|e| canonical_issue_number(&descriptor_number(&e.number)))
+            .filter(|n| !n.is_empty() && seen.insert(n.clone()))
+            .collect())
     }
 
     async fn fetch_cover(&self, url: &str) -> ProviderResult<Vec<u8>> {
         // files1.comics.org CDN — no auth, no rate-limit slot. https-only
-        // + magic-sniffed like every provider cover (SE-6). The CDN sits
-        // behind a Cloudflare challenge: the shared fetch path detects
-        // it, remembers the host, and this returns `CoverUnavailable`
-        // (no retries) so the apply records a clean skip.
+        // + magic-sniffed like every provider cover (SE-6). When the CDN
+        // answers with a Cloudflare challenge the shared fetch path
+        // remembers it and this returns `CoverUnavailable` (no retries),
+        // so the apply records a clean skip.
         crate::metadata::writers::fetch_cover_bytes(url)
             .await
             .map_err(ProviderError::from)
@@ -2941,78 +3460,6 @@ mod tests {
         let m = issue_detail_metadata(&v, "1");
         let editors: Vec<_> = m.credits.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(editors, vec!["Jane Doe"]);
-    }
-
-    #[test]
-    fn tolerant_reads_survive_renamed_and_retyped_fields() {
-        // `api_url` renamed to `url`, `year_began` to `start_year` and
-        // re-typed as a string, an unknown field added.
-        let v = json!({
-            "url": "https://www.comics.org/api/series/63051/?format=json",
-            "name": "Saga",
-            "start_year": "2012",
-            "brand_new_field": {"x": 1},
-            "issue_descriptors": ["1 [1st Printing]", "1 [2nd Printing]", "2"]
-        });
-        let c = series_to_candidate(&v).expect("candidate");
-        assert_eq!(c.external_id, "63051");
-        assert_eq!(c.year, Some(2012));
-        assert_eq!(c.issue_count, Some(2));
-        // No recoverable id → skipped, not an error.
-        assert!(series_to_candidate(&json!({"name": "Orphan"})).is_none());
-        // Envelope without `results` → empty, not an error.
-        assert!(result_items(&json!({"detail": "x"})).is_empty());
-        assert_eq!(result_items(&json!([{"a": 1}])).len(), 1);
-    }
-
-    #[test]
-    fn series_index_pairs_urls_with_descriptors() {
-        let v = json!({
-            "active_issues": [
-                "https://www.comics.org/api/issue/10/?format=json",
-                "https://www.comics.org/api/issue/11/?format=json",
-                "https://www.comics.org/api/issue/12/?format=json"
-            ],
-            "issue_descriptors": ["1", "1 [British]", "2"]
-        });
-        let e: Vec<(String, String)> = series_index_entries(&v)
-            .into_iter()
-            .map(|e| (e.id, e.number))
-            .collect();
-        assert_eq!(
-            e,
-            vec![
-                ("10".to_owned(), "1".to_owned()),
-                ("11".to_owned(), "1".to_owned()),
-                ("12".to_owned(), "2".to_owned())
-            ]
-        );
-        assert_eq!(series_index_entries(&v)[1].descriptor, "1 [British]");
-        // Misaligned lists → ids with empty numbers (never match).
-        let bad = json!({"active_issues": ["https://x/api/issue/10/"], "issue_descriptors": []});
-        let e = series_index_entries(&bad);
-        assert_eq!((e[0].id.as_str(), e[0].number.as_str()), ("10", ""));
-    }
-
-    #[test]
-    fn distinct_position_skips_variants_and_estimates_the_overview_page() {
-        let entry = |id: &str, d: &str| IndexEntry {
-            id: id.into(),
-            number: descriptor_number(d),
-            descriptor: d.into(),
-        };
-        let idx = vec![
-            entry("1", "1"),
-            entry("2", "1 [Cover B]"),
-            entry("3", "2"),
-            entry("4", "0"),
-            entry("5", "3"),
-        ];
-        assert_eq!(distinct_number_position(&idx, "1"), Some(0));
-        assert_eq!(distinct_number_position(&idx, "2"), Some(1));
-        assert_eq!(distinct_number_position(&idx, "0"), Some(2));
-        assert_eq!(distinct_number_position(&idx, "3"), Some(3));
-        assert_eq!(distinct_number_position(&idx, "99"), None);
     }
 
     #[test]
@@ -3293,41 +3740,6 @@ mod tests {
     }
 
     #[test]
-    fn overview_row_maps_cover_dates_and_main_story_title() {
-        let row = json!({
-            "issue_id": 276820, "descriptor": "2", "number": "2",
-            "publication_date": "February 2003", "on_sale_date": "2003-02-19",
-            "key_date": "2003-02-19",
-            "cover_url": "https://files1.comics.org//img/gcd/covers_by_id/258/w400/258243.jpg",
-            "longest_story": {"type": "comic story", "title": "Origins", "page_count": "22.000"}
-        });
-        let summary = SeriesSummary {
-            name: Some("Invincible".into()),
-            year_began: Some(2003),
-            publishing_format: Some("was ongoing series".into()),
-            ..Default::default()
-        };
-        let c = overview_row_to_candidate(&row, "17010", &summary).expect("candidate");
-        assert_eq!(c.external_id, "276820");
-        assert_eq!(c.issue_number.as_deref(), Some("2"));
-        assert_eq!(c.name.as_deref(), Some("Origins"));
-        assert_eq!(c.cover_date, NaiveDate::from_ymd_opt(2003, 2, 1));
-        assert_eq!(c.series_name.as_deref(), Some("Invincible"));
-        assert_eq!(c.series_year, Some(2003));
-        assert_eq!(c.series_external_id.as_deref(), Some("17010"));
-        assert_eq!(c.format.as_deref(), Some("Ongoing Series"));
-        assert!(c.cover_image_url.unwrap().contains("258243"));
-        // A renamed id field still resolves through the self-link.
-        let renamed = json!({"api_url": "https://www.comics.org/api/issue/9/", "number": "9"});
-        assert_eq!(
-            overview_row_to_candidate(&renamed, "1", &SeriesSummary::default())
-                .unwrap()
-                .external_id,
-            "9"
-        );
-    }
-
-    #[test]
     fn series_summary_folds_publisher_fallback_imprint_and_format() {
         let v = json!({
             "brand_emblem": "Vertigo", "indicia_publisher": "DC Comics Inc.",
@@ -3361,5 +3773,232 @@ mod tests {
             m.imprint, None,
             "the publisher's own emblem is not an imprint"
         );
+    }
+
+    #[test]
+    fn tolerant_reads_survive_renamed_and_retyped_fields() {
+        // `year_began` renamed and re-typed, an unknown field added.
+        let row = SeriesRow::from_value(&json!({
+            "url": "https://www.comics.org/api/v2/series/63051/",
+            "name": "Saga",
+            "start_year": "2012",
+            "brand_new_field": {"x": 1},
+        }))
+        .expect("row");
+        assert_eq!((row.id.as_str(), row.year_began), ("63051", Some(2012)));
+        // No recoverable id → skipped, not an error.
+        assert!(SeriesRow::from_value(&json!({"name": "Orphan"})).is_none());
+        // Envelope without `results` → empty, not an error.
+        assert!(result_items(&json!({"detail": "x"})).is_empty());
+        assert_eq!(result_items(&json!([{"a": 1}])).len(), 1);
+    }
+
+    #[test]
+    fn search_terms_try_gcd_spellings() {
+        assert_eq!(search_terms("Fantastic Four"), vec!["Fantastic Four"]);
+        assert_eq!(search_terms("The  Boys"), vec!["Boys", "The Boys"]);
+        assert_eq!(
+            search_terms("Batman/Superman"),
+            vec!["Batman / Superman", "Batman/Superman", "Superman"]
+        );
+        for n in ["The Boys", "Batman / Superman", "A", "/"] {
+            assert!(search_terms(n).len() <= SEARCH_REQUEST_CAP as usize);
+        }
+        assert!(search_terms(" / ").is_empty());
+    }
+
+    #[test]
+    fn text_fields_read_v2_objects_and_lists() {
+        let v = json!({
+            "indicia_publisher": {"id": 401, "name": "Marvel Worldwide Inc."},
+            "editing_credits": ["Tom Brevoort", "", "Jake Thomas"],
+            "keywords": [],
+        });
+        assert_eq!(
+            str_field(&v, &["indicia_publisher"]).as_deref(),
+            Some("Marvel Worldwide Inc.")
+        );
+        assert_eq!(
+            str_field(&v, &["editing_credits"]).as_deref(),
+            Some("Tom Brevoort; Jake Thomas")
+        );
+        assert_eq!(str_field(&v, &["keywords"]), None);
+    }
+
+    #[test]
+    fn studio_prefixes_are_not_part_of_a_name() {
+        let n = |s: &str| parse_credit_names(s).remove(0).0;
+        assert_eq!(n("VC's Joe Caramagna"), "Joe Caramagna");
+        assert_eq!(n("Comicraft’s Wes Abbott"), "Wes Abbott");
+        // One word left over could be the studio's own name.
+        assert_eq!(n("Mad's Studio"), "Mad's Studio");
+        assert_eq!(n("Jack Kirby"), "Jack Kirby");
+    }
+
+    #[test]
+    fn stored_numbers_find_gcd_spellings_of_a_number() {
+        let e = |n: &str| ListedIssue {
+            id: "1".into(),
+            number: n.into(),
+            ..Default::default()
+        };
+        let l = [e("41"), e("42 (471)"), e("[163]"), e("42"), e("42 (471)")];
+        assert_eq!(stored_numbers(&l, "42"), vec!["42 (471)", "42"]);
+        assert_eq!(stored_numbers(&l, "163"), vec!["[163]"]);
+        assert!(stored_numbers(&l, "7").is_empty());
+    }
+
+    #[test]
+    fn number_rows_become_one_candidate_with_its_variants_covers() {
+        let row = |id: u32, base: Option<u32>, cover: &str| {
+            json!({"id": id, "series": {"id": 70463, "name": "New Avengers"}, "number": "1",
+                   "variant_of": base, "publication_date": "March 2013", "cover_url": cover})
+        };
+        let rows = [
+            row(10, None, "https://c/10.jpg"),
+            row(11, Some(10), "https://c/11.jpg"),
+            // No scan of its own, and none at all.
+            row(12, Some(10), "https://c/10.jpg"),
+            row(13, Some(10), ""),
+        ];
+        let summary = SeriesSummary {
+            name: Some("New Avengers".into()),
+            year_began: Some(2013),
+            publishing_format: Some("was ongoing series".into()),
+            ..Default::default()
+        };
+        let c = rows_to_candidates(&rows, "70463", &summary);
+        assert_eq!(c.len(), 1);
+        assert_eq!(c[0].external_id, "10");
+        assert_eq!(c[0].series_year, Some(2013));
+        assert_eq!(c[0].format.as_deref(), Some("Ongoing Series"));
+        assert_eq!(c[0].cover_image_url.as_deref(), Some("https://c/10.jpg"));
+        assert_eq!(c[0].alternate_cover_urls, vec!["https://c/11.jpg"]);
+    }
+
+    #[test]
+    fn v1_annotations_remove_staff_and_add_first_appearances() {
+        let v2 = json!({
+            "id": 1, "editing_credits": ["Jordan D. White", "Jay Bowen"],
+            "stories": [{"type": {"id": 19, "name": "comic story"}, "characters": "Storm"}],
+        });
+        let mut m = issue_detail_metadata(&v2, "1");
+        assert_eq!(m.credits.len(), 2);
+        fold_v1_annotations(
+            &mut m,
+            &json!({
+                "api_url": "https://www.comics.org/api/issue/1/",
+                "editing": "Jordan D. White (credited) (editor); Jay Bowen (credited) (design)",
+                "story_set": [{"type": "comic story",
+                    "characters": "Storm [Ororo Munroe]; Major Corvo (first appearance)"}],
+            }),
+        );
+        let editors: Vec<_> = m.credits.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(editors, vec!["Jordan D. White"]);
+        assert_eq!(m.characters.len(), 2);
+        assert!(m.characters[1].is_first_appearance);
+    }
+
+    #[test]
+    fn story_records_add_gcd_ids_characters_and_reprints() {
+        let mut m = issue_detail_metadata(
+            &json!({
+                "id": 5,
+                "stories": [
+                    {"type": {"name": "cover"}, "pencils": ["Jock"]},
+                    {"type": {"name": "comic story"}, "script": ["Jonathan Hickman"],
+                     "letters": ["VC's Joe Caramagna"], "characters": "Black Swan"},
+                ],
+            }),
+            "5",
+        );
+        let story = json!({
+            "id": 9,
+            "credits": [
+                {"creator": {"id": 22461, "name": "Jonathan Hickman"}, "role": "script"},
+                {"creator": {"id": 14147, "name": "VC's Joe Caramagna"}, "role": "letters"},
+            ],
+            "characters": [
+                {"character": {"id": 77, "name": "Black Swan"}, "role": null},
+                {"character": {"id": 78, "name": "Lockjaw"}, "role": null},
+            ],
+            "reprint_origins": [
+                {"id": 1, "origin_issue": {"id": 300, "descriptor": "12 [Direct]", "series_name": "Avengers"}},
+                {"id": 2, "origin_issue": {"id": 300, "descriptor": "12", "series_name": "Avengers"}},
+                {"id": 3, "origin_issue": {"id": 5, "descriptor": "1", "series_name": "Self"}},
+                {"id": 4, "origin_issue": null},
+            ],
+        });
+        fold_story_detail(&mut m, &story);
+        let id_of = |n: &str| {
+            let c = m.credits.iter().find(|c| c.name == n).expect(n);
+            c.identifiers.first().map(|i| i.id.clone())
+        };
+        assert_eq!(id_of("Jonathan Hickman").as_deref(), Some("22461"));
+        assert_eq!(id_of("Joe Caramagna").as_deref(), Some("14147"));
+        assert_eq!(id_of("Jock"), None);
+        let chars: Vec<_> = m
+            .characters
+            .iter()
+            .map(|c| (c.name.as_str(), c.identifiers[0].id.as_str()))
+            .collect();
+        assert_eq!(chars, vec![("Black Swan", "77"), ("Lockjaw", "78")]);
+        assert_eq!(m.reprints.len(), 1);
+        assert_eq!(m.reprints[0].label, "Avengers #12");
+        assert_eq!(m.reprints[0].identifiers[0].id, "300");
+    }
+
+    #[test]
+    fn bonds_become_typed_series_links() {
+        let bond = json!({
+            "origin": {"id": 4613, "name": "WildC.A.T.s: Covert Action Teams", "year_began": 1992},
+            "target": {"id": 7124, "name": "WildC.A.T.s", "year_began": 1995},
+            "bond_type": {"id": 2, "name": "major_name_numbering_continues"},
+        });
+        let r = bond_to_ref(&bond, "target", RelationshipKind::ContinuedBy).unwrap();
+        assert_eq!(r.id, "7124");
+        assert_eq!(r.label, "WildC.A.T.s (1995)");
+        assert_eq!(r.kind, Some(RelationshipKind::ContinuedBy));
+        // A type Folio doesn't know stays an untyped link.
+        let mut other = bond;
+        other["bond_type"]["name"] = json!("shares_universe");
+        assert_eq!(
+            bond_to_ref(&other, "origin", RelationshipKind::Continues)
+                .unwrap()
+                .kind,
+            None
+        );
+    }
+
+    #[test]
+    fn entity_records_read_creators_and_characters() {
+        let r = entity_record(
+            &json!({
+                "id": 1, "gcd_official_name": "Jack Kirby", "bio": "", "birth_country": "us",
+                "birth_date": {"value": "1917-08-28", "precision": "day"},
+                "death_date": {"value": "1994?", "precision": "year"},
+                "name_details": [{"id": 1, "name": "Jack Kirby"}, {"id": 2, "name": "Jack Curtiss"}],
+                "awards": [{"id": 3, "award": {"id": 1, "name": "Inkpot Award"}, "name": "[no name]", "year": 1974}],
+            }),
+            "1",
+        )
+        .unwrap();
+        assert_eq!(r.born.as_deref(), Some("1917-08-28"));
+        assert_eq!(r.died, None, "an uncertain date is not shown");
+        assert_eq!(r.country.as_deref(), Some("United States"));
+        assert_eq!(r.aliases, vec!["Jack Curtiss"]);
+        assert_eq!(r.awards, vec!["Inkpot Award (1974)"]);
+        let c = entity_record(
+            &json!({
+                "id": 2, "name": "Storm", "description": "Weather.", "year_first_published": 1975,
+                "universe": {"id": 1, "name": "Earth-616"},
+                "group_memberships": [{"id": 4, "name": "X-Men"}],
+            }),
+            "2",
+        )
+        .unwrap();
+        assert_eq!(c.first_published, Some(1975));
+        assert_eq!(c.universe.as_deref(), Some("Earth-616"));
+        assert_eq!(c.teams, vec!["X-Men"]);
     }
 }

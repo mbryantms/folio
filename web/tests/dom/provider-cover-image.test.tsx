@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { ProviderCoverImage } from "@/components/library/ProviderCoverImage";
 
-// GCD's cover CDN answers every hotlink with a Cloudflare challenge
+// GCD's cover CDN has answered hotlinks with a Cloudflare challenge
 // (403); any provider CDN can 404 a stale URL. The candidate card must
 // show the grey placeholder, not a broken image + alt text.
 describe("ProviderCoverImage", () => {

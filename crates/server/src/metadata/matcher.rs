@@ -318,6 +318,33 @@ pub struct IssueQueryFacts {
     /// names a different series than the folder.
     #[serde(default)]
     pub archive_series_name: Option<String>,
+    /// The local copy's barcodes ([`local_barcodes`]), an exact lookup key
+    /// for providers that index them. Never scored.
+    #[serde(default)]
+    pub barcodes: Vec<String>,
+}
+
+/// The UPC / EAN / ISBN ids recorded for an issue that identify that one
+/// issue: digits only, 13 or more. A bare 12-digit UPC names a whole run.
+/// Best-effort — a failed read is no barcode.
+pub async fn local_barcodes<C: sea_orm::ConnectionTrait>(db: &C, issue_id: &str) -> Vec<String> {
+    use entity::external_id::{Column, Entity};
+    use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
+    let rows = Entity::find()
+        .filter(Column::EntityType.eq("issue"))
+        .filter(Column::EntityId.eq(issue_id))
+        .filter(Column::Source.is_in(["upc", "gtin", "isbn"]))
+        .all(db)
+        .await
+        .unwrap_or_default();
+    let mut out: Vec<String> = Vec::new();
+    for r in rows {
+        let digits: String = r.external_id.chars().filter(char::is_ascii_digit).collect();
+        if digits.len() >= 13 && !out.contains(&digits) {
+            out.push(digits);
+        }
+    }
+    out
 }
 
 /// Local columns that feed [`local_issue_format_hint`].
@@ -1207,6 +1234,7 @@ mod tests {
             format: Some("ongoing".into()),
             special_type: None,
             archive_series_name: None,
+            barcodes: Vec::new(),
         };
         let mut c = issue_candidate("X-Men Annual", Some(2020), "1");
         c.format = Some("Annual Series".into());
@@ -1262,6 +1290,7 @@ mod tests {
             format: None,
             special_type: None,
             archive_series_name: None,
+            barcodes: Vec::new(),
         };
         let c = issue_candidate("Saga", Some(2012), "1");
         let s = score_issue(&q, &c);
@@ -1283,6 +1312,7 @@ mod tests {
             format: None,
             special_type: None,
             archive_series_name: None,
+            barcodes: Vec::new(),
         };
         let c = issue_candidate("Saga", Some(2012), "5");
         let s = score_issue(&q, &c);
@@ -1394,6 +1424,7 @@ mod tests {
             format: None,
             special_type: Some("Special".into()),
             archive_series_name: Some("Wonder Woman Secret Files & Origins".into()),
+            barcodes: Vec::new(),
         };
         let twin = issue_candidate("Wonder Woman", Some(1987), "3");
         let s = score_issue(&q, &twin);

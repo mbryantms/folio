@@ -361,6 +361,7 @@ async fn search_issue_filters_by_series_id() {
             issue_number: "1".into(),
             cover_year: None,
             limit: 5,
+            barcodes: Vec::new(),
         })
         .await
         .expect("search_issue");
@@ -694,13 +695,7 @@ async fn list_series_issues_carries_ids_and_cover_dates() {
     assert_eq!(list.issues[2].cover_date, None);
 
     let capped = client
-        .list_series_issues(
-            "200",
-            &IssueListOpts {
-                date_hint: Vec::new(),
-                max_pages: 1,
-            },
-        )
+        .list_series_issues("200", &IssueListOpts { max_pages: 1 })
         .await
         .unwrap();
     assert!(!capped.complete);

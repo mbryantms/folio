@@ -43,7 +43,7 @@ import {
 const PROVIDER_DOCS: Record<string, string> = {
   comicvine: "https://comicvine.gamespot.com/api/",
   metron: "https://metron.cloud/",
-  gcd: "https://www.comics.org/api/",
+  gcd: "https://www.comics.org/api/v2/",
 };
 
 export function ProvidersTab() {
