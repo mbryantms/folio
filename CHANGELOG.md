@@ -13,6 +13,21 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.100.0](https://github.com/mbryantms/folio/compare/v0.99.1...v0.100.0) (2026-12-31)
+
+
+### Added
+
+* **metadata:** move the GCD provider to API v2 ([#2148](https://github.com/mbryantms/folio/issues/2148)) ([944d965](https://github.com/mbryantms/folio/commit/944d96554aa1cb41adcec50a160cfad85b5f3d35))
+
+
+### Dependencies
+
+* update dependency @hookform/resolvers to v7.0.36 ([#2146](https://github.com/mbryantms/folio/issues/2146)) ([ed13c1d](https://github.com/mbryantms/folio/commit/ed13c1d33d83c6222d8a32b2887da848b62b215d))
+* update dependency @tanstack/react-query to v5.109.0 ([#2145](https://github.com/mbryantms/folio/issues/2145)) ([b9e2242](https://github.com/mbryantms/folio/commit/b9e22425db538780338ef6f46e0f0432f33b9e8a))
+* update dependency cron-parser to v5.12.1 ([#2147](https://github.com/mbryantms/folio/issues/2147)) ([605fec7](https://github.com/mbryantms/folio/commit/605fec7c3340ae0c906c74614289e17f48128c4b))
+* update rust crate figment to 0.11 ([#2144](https://github.com/mbryantms/folio/issues/2144)) ([e715717](https://github.com/mbryantms/folio/commit/e715717559f736cecf2e8a651f54a74b50025938))
+
 ## [0.99.1](https://github.com/mbryantms/folio/compare/v0.99.0...v0.99.1) (2026-12-30)
 
 
