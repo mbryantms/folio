@@ -13,6 +13,26 @@ Versioning note: the crate/package manifests stay at `0.0.0` on purpose —
 Releases before v0.7.2 are recorded only as Git tags + GitHub Releases;
 this file starts at the first release that ships with a curated changelog.
 
+## [0.100.1](https://github.com/mbryantms/folio/compare/v0.100.0...v0.100.1) (2027-01-02)
+
+
+### Dependencies
+
+* update dependency @hookform/resolvers to v7.0.37 ([#2150](https://github.com/mbryantms/folio/issues/2150)) ([f40ab52](https://github.com/mbryantms/folio/commit/f40ab529144d325c438f1959350539e09fbea4db))
+* update dependency @hookform/resolvers to v7.0.40 ([#2159](https://github.com/mbryantms/folio/issues/2159)) ([8b9799d](https://github.com/mbryantms/folio/commit/8b9799d34a3c4492624cb578857fe6dab4207a50))
+* update dependency @hookform/resolvers to v7.1.0 ([#2161](https://github.com/mbryantms/folio/issues/2161)) ([6096091](https://github.com/mbryantms/folio/commit/6096091b1257d3cdab684f303472b2d39ddc9ee2))
+* update dependency @tanstack/react-virtual to v3.15.5 ([#2154](https://github.com/mbryantms/folio/issues/2154)) ([90ddd33](https://github.com/mbryantms/folio/commit/90ddd33ad6ce64fd288f85e95698e6cd6efc7bf6))
+* update dependency @tanstack/react-virtual to v3.15.6 ([#2166](https://github.com/mbryantms/folio/issues/2166)) ([82ce3ba](https://github.com/mbryantms/folio/commit/82ce3bab32afaa22e5de60cb2d88452007263ea9))
+* update dependency lucide-react to v1.97.0 ([#2164](https://github.com/mbryantms/folio/issues/2164)) ([04f788f](https://github.com/mbryantms/folio/commit/04f788feb05eaa1420fc3119853e3ab94e37eea2))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.29 ([#2155](https://github.com/mbryantms/folio/issues/2155)) ([9d2c909](https://github.com/mbryantms/folio/commit/9d2c909faab6fbc7d1753486cae6cf68dd5a6891))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.30 ([#2157](https://github.com/mbryantms/folio/issues/2157)) ([dd68154](https://github.com/mbryantms/folio/commit/dd681543b5fda1639698f67d17f0f4110571d161))
+* update dependency minimatch@&gt;=10.0.0 &lt;11.0.1 to v11.0.31 ([#2163](https://github.com/mbryantms/folio/issues/2163)) ([db43207](https://github.com/mbryantms/folio/commit/db43207101970ae71b01e2ceea8bed259fae8e40))
+* update rust crate data-encoding to v2.12.0 ([#2156](https://github.com/mbryantms/folio/issues/2156)) ([c8922cc](https://github.com/mbryantms/folio/commit/c8922ccb3e9a65e6d47db9ad31dd14d6342665df))
+* update rust crate hyper-util to v0.1.23 ([#2162](https://github.com/mbryantms/folio/issues/2162)) ([87a477e](https://github.com/mbryantms/folio/commit/87a477e6d3dbbfc1bb22a7da144aeade067ea3a3))
+* update rust crate lru to v0.19.3 ([#2152](https://github.com/mbryantms/folio/issues/2152)) ([5c2a3ab](https://github.com/mbryantms/folio/commit/5c2a3ab22c7ac8b46b0fb6e9a5067ba3307b7d8a))
+* update rust crate openidconnect to v4.1.1 ([#2158](https://github.com/mbryantms/folio/issues/2158)) ([e6024bb](https://github.com/mbryantms/folio/commit/e6024bb1877771df2764386bd0f93778fb857b1f))
+* update rust:1-slim-trixie docker digest to 80ef3a3 ([#2160](https://github.com/mbryantms/folio/issues/2160)) ([6d703d5](https://github.com/mbryantms/folio/commit/6d703d50c6640662063030e8877aca7e8700162b))
+
 ## [0.100.0](https://github.com/mbryantms/folio/compare/v0.99.1...v0.100.0) (2026-12-31)
 
 
